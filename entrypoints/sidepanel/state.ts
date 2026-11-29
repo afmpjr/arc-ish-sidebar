@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
 import { originOf, titleCount } from '@/lib/badge';
-import { activeSpaceItem, archiveItem, liveItem, paletteItem, pinsItem, spacesItem, tabSpacesItem, treeItem } from '@/lib/storage';
+import { activeSpaceItem, archiveItem, liveItem, paletteItem, pinsItem, spacesItem, tabSpacesItem, treeItem, updateTabSpaces } from '@/lib/storage';
 import type { SearchItem } from '@/lib/search';
 import {
   cleanIcon,
@@ -390,8 +390,9 @@ export function deleteSpace(id: string) {
 // ---- moving things between spaces -------------------------------------
 
 export async function moveTabToSpace(tabId: number, spaceId: string) {
-  tabSpaceMap = { ...(await tabSpacesItem.getValue()), [String(tabId)]: spaceId };
-  await tabSpacesItem.setValue(tabSpaceMap);
+  tabSpaceMap = await updateTabSpaces((map) => {
+    map[String(tabId)] = spaceId;
+  });
   scheduleTabs();
 }
 
@@ -569,7 +570,7 @@ export const [archived, setArchived] = createSignal<Archived[]>([]);
 
 async function pushArchive(items: { title: string; url: string }[]) {
   const fresh: Archived[] = items
-    .filter((i) => i.url && !i.url.startsWith('chrome-extension://'))
+    .filter((i) => isHttpUrl(i.url))
     .filter((i, at, all) => all.findIndex((o) => o.url === i.url) === at) // one entry per url
     .map((i) => ({ id: newId(), title: clip(i.title || i.url, MAX_TITLE), url: i.url, at: Date.now() }));
   const urls = new Set(fresh.map((f) => f.url));

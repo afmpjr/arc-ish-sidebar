@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { titleCount } from '../lib/badge';
 import { stepSpace } from '../lib/spaces';
-import { cleanIcon, collectLinks, duplicateNode, liftChildren, moveNode, parseImport, removeNode } from '../lib/tree';
+import { cleanIcon, collectLinks, dropUnknownSpaces, duplicateNode, liftChildren, moveNode, parseImport, parsePins, parseSpaces, removeNode } from '../lib/tree';
 import type { TreeNode } from '../lib/types';
 
 const n = (id: string, parentId: string | null, type: TreeNode['type'], extra: Partial<TreeNode> = {}): TreeNode => ({
@@ -136,4 +136,14 @@ import { restoreSpaces, snapshotUrlSpaces } from '../lib/tabspaces';
   assert.equal(cleanIcon('x'.repeat(40)), undefined);
   assert.equal(parseImport([{ id: '1', parentId: null, type: 'folder', title: 't', icon: '\u{1F4C1}' }])[0]!.icon, '\u{1F4C1}');
   assert.equal(parseImport([{ id: '1', parentId: null, type: 'folder', title: 't', icon: '<img>' }])[0]!.icon, undefined);
+
+  // security & validation: prototype keys, oversized ids, pins, spaces
+  assert.throws(() => parseImport([{ id: '__proto__', parentId: null, type: 'live', title: 't', query: 'is:pr' }]));
+  assert.throws(() => parseImport([{ id: 'x'.repeat(65), parentId: null, type: 'folder', title: 't' }]));
+  assert.throws(() => parsePins({ pins: [{ id: 'constructor', url: 'https://a.com', title: 'A' }] }));
+  assert.equal(parsePins({ pins: [{ id: 'p1', url: 'https://a.com', title: 'A', spaceId: 'home' }] })?.length, 1);
+  assert.throws(() => parseSpaces({ spaces: [] }));
+  assert.throws(() => parseSpaces({ spaces: [{ id: '__proto__', name: 'Bad', color: '#000' }] }));
+  const validSpaces = parseSpaces({ spaces: [{ id: 'home', name: 'Home', color: '#6c9bff' }] })!;
+  assert.equal(dropUnknownSpaces([{ spaceId: 'ghost' }, { spaceId: 'home' }], validSpaces)[0]!.spaceId, undefined);
 }

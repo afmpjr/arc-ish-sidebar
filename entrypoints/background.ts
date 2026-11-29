@@ -1,6 +1,6 @@
 import { liveSignature, pollAll, updateBadge } from '@/lib/poll';
 import { stepSpace } from '@/lib/spaces';
-import { activeSpaceItem, paletteItem, spacesItem, tabSpacesItem, treeItem, urlSpacesItem } from '@/lib/storage';
+import { activeSpaceItem, paletteItem, spacesItem, tabSpacesItem, updateTabSpaces, treeItem, urlSpacesItem } from '@/lib/storage';
 import { restoreSpaces, snapshotUrlSpaces } from '@/lib/tabspaces';
 
 export default defineBackground(() => {
@@ -35,7 +35,9 @@ export default defineBackground(() => {
         saved,
         new Set(spaces.map((x) => x.id)),
       );
-      if (Object.keys(found).length > 0) await tabSpacesItem.setValue({ ...(await tabSpacesItem.getValue()), ...found });
+      if (Object.keys(found).length > 0) {
+        await updateTabSpaces((map) => Object.assign(map, found));
+      }
     } finally {
       restored = true;
       scheduleSnapshot();
@@ -54,12 +56,6 @@ export default defineBackground(() => {
     }, 1000);
   };
   tabSpacesItem.watch(scheduleSnapshot);
-  // Not on tab removal: closing the browser removes every tab and must not wipe the saved layout.
-  browser.tabs.onUpdated.addListener((_id, change) => {
-    if (change.url !== undefined) scheduleSnapshot();
-  });
-  browser.tabs.onMoved.addListener(scheduleSnapshot);
-  void restoreTabSpaces();
 
   // The toolbar badge also sums the unread counters in tab titles.
   let badgeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -67,26 +63,37 @@ export default defineBackground(() => {
     clearTimeout(badgeTimer);
     badgeTimer = setTimeout(() => void updateBadge(), 500);
   };
-  browser.tabs.onUpdated.addListener((_id, change) => {
-    if (change.title !== undefined) scheduleBadge();
-  });
-  browser.tabs.onCreated.addListener(scheduleBadge);
-  browser.tabs.onRemoved.addListener(scheduleBadge);
-  scheduleBadge();
 
-  // A tab belongs to the space that was active when it was opened.
-  browser.tabs.onCreated.addListener(async (tab) => {
+  // Single event dispatchers per browser event (EDD).
+  browser.tabs.onUpdated.addListener((_id, change, tab) => {
+    if (change.url !== undefined && !tab.incognito) scheduleSnapshot();
+    if (change.title !== undefined && !tab.incognito) scheduleBadge();
+  });
+  browser.tabs.onMoved.addListener(scheduleSnapshot);
+  // A tab belongs to the space that was active when it was opened (incognito tabs never hit storage).
+  browser.tabs.onCreated.addListener((tab) => {
+    if (tab.incognito) return;
+    scheduleBadge();
     if (tab.id == null) return;
-    const map = await tabSpacesItem.getValue();
-    map[String(tab.id)] = await activeSpaceItem.getValue();
-    await tabSpacesItem.setValue(map);
+    const id = String(tab.id);
+    void activeSpaceItem.getValue().then((sp) =>
+      updateTabSpaces((map) => {
+        map[id] = sp;
+      }),
+    );
   });
-  browser.tabs.onRemoved.addListener(async (id) => {
-    const map = await tabSpacesItem.getValue();
-    if (!(String(id) in map)) return;
-    delete map[String(id)];
-    await tabSpacesItem.setValue(map);
+  // Not calling scheduleSnapshot on removal: closing the browser removes every tab and must not wipe the saved layout.
+  browser.tabs.onRemoved.addListener((id) => {
+    scheduleBadge();
+    const key = String(id);
+    void updateTabSpaces((map) => {
+      if (!(key in map)) return false;
+      delete map[key];
+    });
   });
+
+  void restoreTabSpaces();
+  scheduleBadge();
 
   // Keyboard shortcuts. The panel follows because it watches activeSpace in storage.
   browser.commands.onCommand.addListener(async (command, tab) => {
@@ -102,11 +109,12 @@ export default defineBackground(() => {
     if (spaces.length < 2) return;
     const target = stepSpace(spaces, await activeSpaceItem.getValue(), command === 'prev-space' ? -1 : 1);
     if (command === 'move-tab-next-space') {
-      const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-      if (tab?.id == null) return;
-      const map = await tabSpacesItem.getValue();
-      map[String(tab.id)] = target;
-      await tabSpacesItem.setValue(map);
+      const [active] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+      if (active?.id == null || active.incognito) return;
+      const key = String(active.id);
+      await updateTabSpaces((map) => {
+        map[key] = target;
+      });
     }
     await activeSpaceItem.setValue(target);
   });

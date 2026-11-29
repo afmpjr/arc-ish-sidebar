@@ -11,7 +11,7 @@ export async function pollAll(): Promise<void> {
   running = true;
   try {
     const [nodes, prev] = await Promise.all([treeItem.getValue(), liveItem.getValue()]);
-    const next: LiveMap = {};
+    const next: LiveMap = Object.create(null) as LiveMap;
 
     for (const node of nodes) {
       if (node.type !== 'live' || !node.query) continue;
@@ -40,7 +40,7 @@ export const liveSignature = (nodes: { id: string; type: string; query?: string 
 export async function updateBadge(live?: LiveMap): Promise<void> {
   const data = live ?? (await liveItem.getValue());
   const prs = Object.values(data).reduce((sum, d) => sum + (d.error ? 0 : d.count), 0);
-  const tabs = await browser.tabs.query({});
+  const tabs = (await browser.tabs.query({})).filter((t) => !t.incognito);
   const total = prs + tabs.reduce((sum, t) => sum + titleCount(t.title ?? ''), 0);
   await browser.action.setBadgeText({ text: total > 0 ? String(total > 999 ? 999 : total) : '' });
   await browser.action.setBadgeBackgroundColor({ color: '#2563eb' });

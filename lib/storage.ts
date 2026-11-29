@@ -13,3 +13,21 @@ export const urlSpacesItem = storage.defineItem<Record<string, string[]>>('local
 // Set by the quick-search shortcut so the panel opens its palette.
 export const paletteItem = storage.defineItem<number>('session:paletteAt', { fallback: 0 });
 export const archiveItem = storage.defineItem<Archived[]>('local:archive', { fallback: [] });
+
+let tabSpacesQueue: Promise<unknown> = Promise.resolve();
+
+/** Serializes read-modify-write updates on `session:tabSpaces` so concurrent tab events never clobber each other. */
+export function updateTabSpaces(
+  mutate: (map: Record<string, string>) => Record<string, string> | boolean | void,
+): Promise<Record<string, string>> {
+  const run = tabSpacesQueue.then(async () => {
+    const current = { ...(await tabSpacesItem.getValue()) };
+    const result = mutate(current);
+    if (result === false) return current;
+    const next = typeof result === 'object' && result !== null ? result : current;
+    await tabSpacesItem.setValue(next);
+    return next;
+  });
+  tabSpacesQueue = run.catch(() => {});
+  return run;
+}

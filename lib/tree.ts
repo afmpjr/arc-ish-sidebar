@@ -79,6 +79,10 @@ export function collectLinks(nodes: TreeNode[], id: string, live: LiveMap): stri
   return out;
 }
 
+const FORBIDDEN_IDS = new Set(['__proto__', 'constructor', 'prototype']);
+const isSafeId = (v: unknown): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= 64 && !FORBIDDEN_IDS.has(v);
+
 /** Validates untrusted JSON (import). Returns a clean node list or throws. */
 export function parseImport(raw: unknown): TreeNode[] {
   const list = Array.isArray(raw) ? raw : (raw as { nodes?: unknown } | null)?.nodes;
@@ -88,8 +92,8 @@ export function parseImport(raw: unknown): TreeNode[] {
   const nodes: TreeNode[] = list.map((item: unknown, i) => {
     const o = (item ?? {}) as Record<string, unknown>;
     const where = `node ${i}`;
-    if (typeof o.id !== 'string' || !o.id) throw new Error(`${where}: bad id`);
-    if (o.parentId !== null && typeof o.parentId !== 'string') throw new Error(`${where}: bad parentId`);
+    if (!isSafeId(o.id)) throw new Error(`${where}: bad id`);
+    if (o.parentId !== null && !isSafeId(o.parentId)) throw new Error(`${where}: bad parentId`);
     if (o.type !== 'folder' && o.type !== 'link' && o.type !== 'live') throw new Error(`${where}: bad type`);
     if (typeof o.title !== 'string') throw new Error(`${where}: bad title`);
     const node: TreeNode = {
@@ -99,7 +103,7 @@ export function parseImport(raw: unknown): TreeNode[] {
       title: o.title.slice(0, MAX_TITLE),
       collapsed: o.collapsed === true,
     };
-    if (typeof o.spaceId === 'string' && o.spaceId.length <= 40) node.spaceId = o.spaceId;
+    if (isSafeId(o.spaceId) && o.spaceId.length <= 40) node.spaceId = o.spaceId;
     if (cleanIcon(o.icon)) node.icon = cleanIcon(o.icon);
     if (o.type === 'link') {
       if (!isHttpUrl(o.url)) throw new Error(`${where}: bad url`);
@@ -132,11 +136,11 @@ export function parsePins(raw: unknown): Pin[] | null {
   if (!Array.isArray(list) || list.length > MAX_PINS) throw new Error('Bad pins list');
   return list.map((item: unknown, i) => {
     const o = (item ?? {}) as Record<string, unknown>;
-    if (typeof o.id !== 'string' || !o.id) throw new Error(`pin ${i}: bad id`);
+    if (!isSafeId(o.id)) throw new Error(`pin ${i}: bad id`);
     if (typeof o.url !== 'string' || !isHttpUrl(o.url)) throw new Error(`pin ${i}: bad url`);
     const title = typeof o.title === 'string' ? o.title.slice(0, MAX_TITLE) : o.url;
     const pin: Pin = { id: o.id, url: o.url, title };
-    if (typeof o.spaceId === 'string' && o.spaceId.length <= 40) pin.spaceId = o.spaceId;
+    if (isSafeId(o.spaceId) && o.spaceId.length <= 40) pin.spaceId = o.spaceId;
     if (cleanIcon(o.icon)) pin.icon = cleanIcon(o.icon);
     return pin;
   });
@@ -150,7 +154,7 @@ export function parseSpaces(raw: unknown): Space[] | null {
   const seen = new Set<string>();
   return list.map((item: unknown, i) => {
     const o = (item ?? {}) as Record<string, unknown>;
-    if (typeof o.id !== 'string' || !o.id || o.id.length > 40 || seen.has(o.id)) throw new Error(`space ${i}: bad id`);
+    if (!isSafeId(o.id) || o.id.length > 40 || seen.has(o.id)) throw new Error(`space ${i}: bad id`);
     seen.add(o.id);
     const name = typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 40) : `Space ${i + 1}`;
     const color = typeof o.color === 'string' && SPACE_COLORS.includes(o.color) ? o.color : SPACE_COLORS[0]!;
