@@ -1,0 +1,128 @@
+import { createEffect, onCleanup, onMount, Show } from 'solid-js';
+import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
+import type { Zone } from '@/lib/types';
+import { Dialogs } from './Dialogs';
+import { SpaceHeader } from './Space';
+import { CtxMenu } from './Ctx';
+import { Palette } from './Palette';
+import { BottomBar } from './Bottom';
+import { PinsGrid } from './Pins';
+import { TabsSection } from './Tabs';
+import { Level } from './Tree';
+import {
+  addCurrentTab,
+  addTabToGroup,
+  addFolder,
+  activeSpace,
+  addPin,
+  addLive,
+  init,
+  loaded,
+  move,
+  movePin,
+  moveNodeToSpace,
+  movePinToSpace,
+  moveTabToSpace,
+  moveToEnd,
+  saveTabAt,
+  nextPinId,
+  pinNode,
+  rootsInSpace,
+  schedulePersist,
+  tabs,
+} from './state';
+
+const isZone = (z: unknown): z is Zone => z === 'before' || z === 'after' || z === 'inside';
+
+export default function App() {
+  onMount(() => {
+    let disposeInit: (() => void) | undefined;
+    void init().then((d) => (disposeInit = d));
+
+    const stopDnd = monitorForElements({
+      onDrop({ source, location }) {
+        const target = location.current.dropTargets[0];
+
+        // Dropped on a Chrome tab group (header or one of its tabs): join it.
+        if (target && typeof target.data.groupId === 'number' && typeof source.data.tabId === 'number') {
+          addTabToGroup(source.data.tabId, target.data.groupId);
+          return;
+        }
+
+        // Dropped on a space in the switcher: move it there.
+        if (target && typeof target.data.spaceId === 'string') {
+          const to = target.data.spaceId;
+          if (typeof source.data.tabId === 'number') void moveTabToSpace(source.data.tabId, to);
+          else if (typeof source.data.pinId === 'string') movePinToSpace(source.data.pinId, to);
+          else if (typeof source.data.id === 'string') moveNodeToSpace(source.data.id, to);
+          return;
+        }
+
+        // Pinned tiles: reorder a pin, or pin a tab / link.
+        if (target && (typeof target.data.pinId === 'string' || target.data.pinsEnd === true)) {
+          const beforeId = target.data.side === 'before' ? String(target.data.pinId) : undefined;
+          const afterId = target.data.side === 'after' ? String(target.data.pinId) : undefined;
+          if (typeof source.data.pinId === 'string') {
+            if (afterId) movePin(source.data.pinId, afterId, 'after');
+            else if (beforeId) movePin(source.data.pinId, beforeId, 'before');
+            else moveToEnd(source.data.pinId);
+          } else if (typeof source.data.tabUrl === 'string') {
+            addPin(source.data.tabUrl, String(source.data.tabTitle ?? ''), beforeId ?? (afterId ? nextPinId(afterId) : undefined));
+          } else if (typeof source.data.id === 'string') {
+            pinNode(source.data.id);
+          }
+          return;
+        }
+        const targetId = target?.data.id;
+        const zone = target?.data.zone;
+        if (typeof targetId !== 'string' || !isZone(zone)) return;
+
+        if (typeof source.data.id === 'string') move(source.data.id, targetId, zone);
+        else if (typeof source.data.tabUrl === 'string') {
+          saveTabAt(source.data.tabUrl, String(source.data.tabTitle ?? ''), targetId, zone);
+        }
+      },
+    });
+    onCleanup(() => {
+      stopDnd();
+      disposeInit?.();
+    });
+  });
+
+  // Persist after every change (debounced), but only once initial load is done.
+  createEffect(() => {
+    if (loaded()) schedulePersist();
+  });
+
+  return (
+    <div
+      class="app"
+      style={{ '--tint': activeSpace().color }}
+      // Never show the browser's own menu (image, inspect...); inputs keep theirs for copy/paste.
+      onContextMenu={(e) => !(e.target as HTMLElement).closest('input,textarea') && e.preventDefault()}
+    >
+      <PinsGrid />
+
+      <main class="tree">
+        <Show when={loaded()}>
+          <SpaceHeader />
+          <Show when={rootsInSpace().length > 0}>
+            <Level parentId={null} depth={0} />
+          </Show>
+          <Show when={rootsInSpace().length === 0 && tabs().length === 0}>
+            <div class="space-empty">
+              <strong>{activeSpace().name} is empty</strong>
+              <span>Open a tab, or use + below to add folders and links. Drag tabs onto the favorites above to pin them.</span>
+            </div>
+          </Show>
+          <TabsSection />
+        </Show>
+      </main>
+
+      <BottomBar />
+      <Dialogs />
+      <CtxMenu />
+      <Palette />
+    </div>
+  );
+}

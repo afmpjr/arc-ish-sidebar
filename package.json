@@ -1,0 +1,32 @@
+{
+  "name": "arc-ish-sidebar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome side panel with folders and GitHub live folders",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "zip:firefox": "wxt zip -b firefox",
+    "compile": "tsc --noEmit",
+    "postinstall": "wxt prepare",
+    "check:tree": "tsx scripts/check-tree.ts",
+    "check:github": "tsx scripts/check-github.ts"
+  },
+  "dependencies": {
+    "@atlaskit/pragmatic-drag-and-drop": "^4.0.0",
+    "solid-js": "^1.9.11"
+  },
+  "devDependencies": {
+    "@wxt-dev/module-solid": "^1.1.4",
+    "playwright": "^1.65.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vite": "^8.1.5",
+    "web-ext": "^10.5.0",
+    "wxt": "^0.21.3"
+  }
+}
