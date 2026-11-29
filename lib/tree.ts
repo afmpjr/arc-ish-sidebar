@@ -60,7 +60,21 @@ export function moveNode(nodes: TreeNode[], id: string, targetId: string, zone: 
 }
 
 export function removeNode(nodes: TreeNode[], id: string): TreeNode[] {
-  return nodes.filter((n) => !isDescendant(nodes, n.id, id));
+  const children = new Map<string | null, string[]>();
+  for (const n of nodes) {
+    const list = children.get(n.parentId);
+    if (list) list.push(n.id);
+    else children.set(n.parentId, [n.id]);
+  }
+  const drop = new Set<string>();
+  const stack = [id];
+  while (stack.length) {
+    const cur = stack.pop()!;
+    if (drop.has(cur)) continue;
+    drop.add(cur);
+    for (const kid of children.get(cur) ?? []) stack.push(kid);
+  }
+  return nodes.filter((n) => !drop.has(n.id));
 }
 
 /** Every link URL under a node (live folders contribute their current items). */

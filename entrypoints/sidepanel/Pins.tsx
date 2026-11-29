@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine';
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { normalizeUrl } from '@/lib/tree';
@@ -32,27 +32,32 @@ import {
  * one, else as the tab itself. Favorites without an open pinned tab follow, in their saved order.
  * Items are the original objects (stable identities), so tiles keep their DOM across refreshes.
  */
-const claimedTabs = () => {
+const claimedTabs = createMemo(() => {
   const claimed = new Map<number, Pin>();
+  const pTabs = pinnedTabs();
   for (const pin of pins()) {
-    const tab = pinnedTabs().find((t) => !claimed.has(t.id) && originOf(t.url) === originOf(pin.url));
+    const pinOrigin = originOf(pin.url);
+    const tab = pTabs.find((t) => !claimed.has(t.id) && originOf(t.url) === pinOrigin);
     if (tab) claimed.set(tab.id, pin);
   }
   return claimed;
-};
+});
 /** The favorite to light up: the one tied to the active tab, else same page, else same site. */
-const activePinId = () => {
+const activePinId = createMemo(() => {
   const active = allTabs().find((t) => t.active);
   if (!active) return null;
   for (const [tabId, pin] of claimedTabs()) if (tabId === active.id) return pin.id;
-  const exact = pins().find((p) => normalizeUrl(p.url) === normalizeUrl(active.url));
-  return (exact ?? pins().find((p) => originOf(p.url) === originOf(active.url)))?.id ?? null;
-};
-const tiles = (): (Pin | OpenTab)[] => {
+  const target = normalizeUrl(active.url);
+  const list = pins();
+  const exact = list.find((p) => normalizeUrl(p.url) === target);
+  const activeOrigin = originOf(active.url);
+  return (exact ?? list.find((p) => originOf(p.url) === activeOrigin))?.id ?? null;
+});
+const tiles = createMemo((): (Pin | OpenTab)[] => {
   const claimed = claimedTabs();
   const used = new Set(claimed.values());
   return [...pinnedTabs().map((t) => claimed.get(t.id) ?? t), ...pins().filter((p) => !used.has(p))];
-};
+});
 const isTab = (x: Pin | OpenTab): x is OpenTab => 'groupId' in x;
 
 /** True when the dragged thing can become a pin (a pin, an open tab or a tree node). */

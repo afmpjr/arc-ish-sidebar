@@ -36,9 +36,9 @@ export function TabsSection() {
     <section class="tabs">
       <PinnedGroup />
       <For each={tabs()}>
-        {(tab) => (
+        {(tab, i) => (
           <>
-            <Show when={groupOf(tab) && isFirstInGroup(tab)}>
+            <Show when={groupOf(tab) && isFirstInGroup(tab, i())}>
               <GroupHeader id={tab.groupId} />
             </Show>
             <Show when={!groupOf(tab)?.collapsed}>
@@ -81,11 +81,7 @@ function PinnedGroup() {
 }
 
 const groupOf = (t: OpenTab) => (t.groupId >= 0 ? groups()[t.groupId] : undefined);
-const isFirstInGroup = (t: OpenTab) => {
-  const list = tabs();
-  const i = list.indexOf(t);
-  return i <= 0 || list[i - 1]!.groupId !== t.groupId;
-};
+const isFirstInGroup = (t: OpenTab, idx: number) => idx <= 0 || tabs()[idx - 1]!.groupId !== t.groupId;
 
 /** Chrome tab group label: colored chip with the group name, click to collapse. */
 function GroupHeader(props: { id: number }) {
