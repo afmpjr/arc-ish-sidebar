@@ -7,6 +7,28 @@ export const [renamingSpace, setRenamingSpace] = createSignal<string | null>(nul
 export const [loaded, setLoaded] = createSignal(false);
 export const [paletteOpen, setPaletteOpen] = createSignal(false);
 
+export type PopupKind = 'downloads' | 'archive' | 'add' | null;
+export const [openPopup, setOpenPopup] = createSignal<PopupKind>(null);
+export const togglePopup = (kind: Exclude<PopupKind, null>) =>
+  setOpenPopup((cur) => (cur === kind ? null : kind));
+
+/** Shared keyboard activation & context-menu trigger for interactive rows/tiles. */
+export function handleRowKeyDown(
+  e: KeyboardEvent,
+  onActivate: () => void,
+  onMenu?: (syntheticEvent: MouseEvent) => void,
+) {
+  if (e.target !== e.currentTarget) return;
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    onActivate();
+  } else if (onMenu && (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) {
+    e.preventDefault();
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    onMenu(new MouseEvent('contextmenu', { clientX: r.left + 12, clientY: r.bottom }));
+  }
+}
+
 export const copyText = (text: string) => void navigator.clipboard.writeText(text).catch(() => {});
 
 export const faviconUrl = (pageUrl: string, size = 32) =>

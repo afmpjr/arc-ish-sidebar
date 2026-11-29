@@ -12,31 +12,35 @@ import {
   addLive,
   addSpace,
   currentHttpUrl,
+  openPopup,
   renameSpace,
   renamingSpace,
+  setOpenPopup,
   setRenamingSpace,
   spaces,
   switchSpace,
+  togglePopup,
 } from './state';
 
 /** Arc-style bottom bar: settings, space switcher, add menu. */
 export function BottomBar() {
-  const [add, setAdd] = createSignal(false);
+  const add = () => openPopup() === 'add';
 
   onMount(() => {
-    const close = () => {
-      setAdd(false);
-    };
+    const close = () => setOpenPopup(null);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('click', close);
     window.addEventListener('blur', close);
+    window.addEventListener('keydown', onKey);
     onCleanup(() => {
       window.removeEventListener('click', close);
       window.removeEventListener('blur', close);
+      window.removeEventListener('keydown', onKey);
     });
   });
 
   const pick = (fn: () => void) => () => {
-    setAdd(false);
+    setOpenPopup(null);
     fn();
   };
 
@@ -80,27 +84,29 @@ export function BottomBar() {
       <button
         class="icon-btn"
         aria-label="New"
+        aria-expanded={add()}
+        aria-haspopup="menu"
         title="New"
         onClick={(e) => {
           e.stopPropagation();
-          setAdd(!add());
+          togglePopup('add');
         }}
       >
         <Icon name="plus" />
       </button>
 
       <Show when={add()}>
-        <div class="menu up" onClick={(e) => e.stopPropagation()}>
-          <button disabled={!currentHttpUrl()} title={currentHttpUrl() ? '' : 'Only web pages can be saved'} onClick={pick(() => void addCurrentTab())}>
+        <div class="menu up" role="menu" aria-label="Create new item" onClick={(e) => e.stopPropagation()}>
+          <button role="menuitem" disabled={!currentHttpUrl()} title={currentHttpUrl() ? '' : 'Only web pages can be saved'} onClick={pick(() => void addCurrentTab())}>
             <Icon name="star" /> Add current tab
           </button>
-          <button onClick={pick(addFolder)}>
+          <button role="menuitem" onClick={pick(addFolder)}>
             <Icon name="folder" /> New folder
           </button>
-          <button onClick={pick(addLive)}>
+          <button role="menuitem" onClick={pick(addLive)}>
             <Icon name="pr" /> New live folder (GitHub)
           </button>
-          <button onClick={pick(addSpace)} disabled={spaces().length >= 12}>
+          <button role="menuitem" onClick={pick(addSpace)} disabled={spaces().length >= 12}>
             <Icon name="plus" /> New space
           </button>
         </div>

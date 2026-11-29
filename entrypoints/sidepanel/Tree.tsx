@@ -18,6 +18,7 @@ import {
   editing,
   faviconUrl,
   folderToSpace,
+  handleRowKeyDown,
   inSpace,
   live,
   moveNodeToSpace,
@@ -137,15 +138,31 @@ function Row(props: { node: TreeNode; depth: number }) {
     else toggleCollapsed(props.node.id);
   };
 
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (editing() === props.node.id) return;
+    if (props.node.type !== 'link' && e.target === e.currentTarget) {
+      if ((e.key === 'ArrowRight' && props.node.collapsed) || (e.key === 'ArrowLeft' && !props.node.collapsed)) {
+        e.preventDefault();
+        toggleCollapsed(props.node.id);
+        return;
+      }
+    }
+    handleRowKeyDown(e, onClick, (ev) => nodeMenu(ev, props.node));
+  };
+
   return (
     <div class="node">
       <div
         ref={el}
         class="row"
         classList={{ active: isActive() }}
+        role="treeitem"
+        tabIndex={0}
+        aria-expanded={props.node.type !== 'link' ? !props.node.collapsed : undefined}
         data-drop={zone() ?? ''}
         style={{ '--depth': props.depth }}
         onClick={onClick}
+        onKeyDown={onKeyDown}
         onContextMenu={(e) => nodeMenu(e, props.node)}
       >
         <Show when={props.node.type !== 'link'} fallback={<span class="chev-space" />}>
@@ -193,9 +210,12 @@ function LiveRow(props: { item: LiveItem; depth: number }) {
     <div
       class="row live-item"
       classList={{ active: active() }}
+      role="treeitem"
+      tabIndex={0}
       style={{ '--depth': props.depth }}
       title={`${props.item.repo}#${props.item.number}`}
       onClick={() => void openUrl(props.item.url)}
+      onKeyDown={(e) => handleRowKeyDown(e, () => void openUrl(props.item.url))}
     >
       <span class="chev-space" />
       <img class="favicon" draggable={false} src={faviconUrl(props.item.url)} alt="" width="16" height="16" />

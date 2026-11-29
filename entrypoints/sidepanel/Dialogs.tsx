@@ -1,4 +1,4 @@
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { dialog, type DialogState } from './state';
 
 // Code points, so this file stays ASCII.
@@ -10,8 +10,41 @@ const EMOJI = [
 
 /** One modal at a time: text prompt, confirmation or emoji picker. */
 export function Dialogs() {
+  let box: HTMLDivElement | undefined;
+  let prevFocus: HTMLElement | null = null;
+
+  createEffect(
+    on(dialog, (d) => {
+      if (d) prevFocus = document.activeElement as HTMLElement | null;
+      else if (prevFocus) {
+        queueMicrotask(() => prevFocus?.focus());
+        prevFocus = null;
+      }
+    }),
+  );
+
   onMount(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && dialog()?.done(null);
+    const onKey = (e: KeyboardEvent) => {
+      const d = dialog();
+      if (!d) return;
+      if (e.key === 'Escape') {
+        d.done(null);
+        return;
+      }
+      if (e.key === 'Tab' && box) {
+        const focusables = [...box.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)')];
+        if (!focusables.length) return;
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
     window.addEventListener('keydown', onKey);
     onCleanup(() => window.removeEventListener('keydown', onKey));
   });
@@ -20,7 +53,7 @@ export function Dialogs() {
     <Show when={dialog()}>
       {(d) => (
         <div class="dialog-backdrop" onClick={() => d().done(null)}>
-          <div class="dialog" role="dialog" aria-label={d().title} onClick={(e) => e.stopPropagation()}>
+          <div ref={box} class="dialog" role="dialog" aria-modal="true" aria-label={d().title} onClick={(e) => e.stopPropagation()}>
             <div class="dialog-title">{d().title}</div>
             <Show when={d().kind === 'text'}>
               <TextBody d={d()} />

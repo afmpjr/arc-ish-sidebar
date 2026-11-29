@@ -16,6 +16,7 @@ import {
   currentHttpUrl,
   editPin,
   faviconUrl,
+  handleRowKeyDown,
   movePinToSpace,
   moveToSpaceItems,
   openCtx,
@@ -118,35 +119,40 @@ function Tile(props: { pin: Pin }) {
     onCleanup(dispose);
   });
 
+  const menu = (e: MouseEvent) =>
+    openCtx(e, [
+      { label: 'Open', run: () => void openUrl(props.pin.url) },
+      { label: 'Rename...', run: () => void askText('Rename favorite', props.pin.title).then((v) => v && editPin(props.pin.id, { title: v })) },
+      { label: 'Change icon...', run: () => void askIcon().then((v) => v !== null && editPin(props.pin.id, { icon: v || null })) },
+      {
+        label: 'Edit pinned page',
+        submenu: [
+          {
+            label: 'Replace pinned URL with current',
+            disabled: !currentHttpUrl(),
+            run: () => editPin(props.pin.id, { url: currentHttpUrl() ?? '' }),
+          },
+          { label: 'Edit URL...', run: () => void askText('Pinned URL', props.pin.url).then((v) => v && editPin(props.pin.id, { url: v })) },
+        ],
+      },
+      { label: 'Copy link', run: () => copyText(props.pin.url) },
+      ...moveToSpaceItems(props.pin.spaceId, (to) => movePinToSpace(props.pin.id, to)),
+      { label: 'Remove from favorites', danger: true, run: () => removePin(props.pin.id) },
+    ]);
+
   return (
     <div
       ref={el}
       class="tile"
       classList={{ active: props.pin.id === activePinId() }}
+      role="button"
+      tabIndex={0}
+      aria-label={props.pin.title}
       data-side={side() ?? ''}
       title={props.pin.title}
       onClick={() => void openUrl(props.pin.url)}
-      onContextMenu={(e) =>
-        openCtx(e, [
-          { label: 'Open', run: () => void openUrl(props.pin.url) },
-          { label: 'Rename...', run: () => void askText('Rename favorite', props.pin.title).then((v) => v && editPin(props.pin.id, { title: v })) },
-          { label: 'Change icon...', run: () => void askIcon().then((v) => v !== null && editPin(props.pin.id, { icon: v || null })) },
-          {
-            label: 'Edit pinned page',
-            submenu: [
-              {
-                label: 'Replace pinned URL with current',
-                disabled: !currentHttpUrl(),
-                run: () => editPin(props.pin.id, { url: currentHttpUrl() ?? '' }),
-              },
-              { label: 'Edit URL...', run: () => void askText('Pinned URL', props.pin.url).then((v) => v && editPin(props.pin.id, { url: v })) },
-            ],
-          },
-          { label: 'Copy link', run: () => copyText(props.pin.url) },
-          ...moveToSpaceItems(props.pin.spaceId, (to) => movePinToSpace(props.pin.id, to)),
-          { label: 'Remove from favorites', danger: true, run: () => removePin(props.pin.id) },
-        ])
-      }
+      onKeyDown={(e) => handleRowKeyDown(e, () => void openUrl(props.pin.url), menu)}
+      onContextMenu={menu}
     >
       <Show
         when={props.pin.icon}
@@ -173,20 +179,24 @@ function Tile(props: { pin: Pin }) {
 
 /** A Chrome-pinned tab shown as a favorite: click focuses it, the x unpins it back to the list. */
 function TabTile(props: { tab: OpenTab }) {
+  const menu = (e: MouseEvent) =>
+    openCtx(e, [
+      { label: 'Open', run: () => void activateTab(props.tab.id) },
+      { label: 'Copy link', run: () => copyText(props.tab.url) },
+      { label: 'Unpin tab', run: () => void unpinTab(props.tab.id) },
+      { label: 'Close tab', danger: true, run: () => void closeTab(props.tab.id) },
+    ]);
   return (
     <div
       class="tile"
       classList={{ active: props.tab.active }}
+      role="button"
+      tabIndex={0}
+      aria-label={props.tab.title}
       title={props.tab.title}
       onClick={() => void activateTab(props.tab.id)}
-      onContextMenu={(e) =>
-        openCtx(e, [
-          { label: 'Open', run: () => void activateTab(props.tab.id) },
-          { label: 'Copy link', run: () => copyText(props.tab.url) },
-          { label: 'Unpin tab', run: () => void unpinTab(props.tab.id) },
-          { label: 'Close tab', danger: true, run: () => void closeTab(props.tab.id) },
-        ])
-      }
+      onKeyDown={(e) => handleRowKeyDown(e, () => void activateTab(props.tab.id), menu)}
+      onContextMenu={menu}
     >
       <img class="favicon" draggable={false} src={faviconUrl(props.tab.url, 64)} alt="" width="26" height="26" />
       <Show when={titleCount(props.tab.title) > 0}>

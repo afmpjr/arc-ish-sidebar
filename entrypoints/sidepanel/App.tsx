@@ -107,7 +107,9 @@ export default function App() {
         <Show when={loaded()}>
           <SpaceHeader />
           <Show when={rootsInSpace().length > 0}>
-            <Level parentId={null} depth={0} />
+            <div role="tree" aria-label="Saved folders and links">
+              <Level parentId={null} depth={0} />
+            </div>
           </Show>
           <Show when={rootsInSpace().length === 0 && tabs().length === 0}>
             <div class="space-empty">

@@ -15,7 +15,8 @@ export function Palette() {
 
   onMount(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = (e.target as HTMLElement | null)?.closest('input,textarea');
+      const target = e.target as HTMLElement | null;
+      const typing = target?.closest('input,textarea') || target?.isContentEditable;
       if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
         e.preventDefault();
         setPaletteOpen(true);
@@ -53,26 +54,40 @@ export function Palette() {
   return (
     <Show when={paletteOpen()}>
       <div class="palette-backdrop" onClick={() => setPaletteOpen(false)}>
-        <div class="palette" onClick={(e) => e.stopPropagation()}>
+        <div class="palette" role="dialog" aria-modal="true" aria-label="Quick search" onClick={(e) => e.stopPropagation()}>
           <input
             ref={input}
             class="palette-input"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="palette-list"
+            aria-activedescendant={results().length ? `palette-opt-${at()}` : undefined}
             placeholder="Search tabs, favorites and saved links"
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
             onKeyDown={onKeyDown}
           />
-          <For each={results()} fallback={<div class="palette-empty">No matches</div>}>
-            {(item, i) => (
-              <div class="palette-item" classList={{ on: i() === at() }} onMouseMove={() => setAt(i())} onClick={() => pick(item)}>
-                <Show when={item.url} fallback={<Icon name="star" />}>
-                  <img class="favicon" draggable={false} src={faviconUrl(item.url)} alt="" width="16" height="16" />
-                </Show>
-                <span class="title">{item.title || item.url}</span>
-                <span class="palette-kind">{KIND[item.kind]}</span>
-              </div>
-            )}
-          </For>
+          <div id="palette-list" role="listbox" aria-label="Search results">
+            <For each={results()} fallback={<div class="palette-empty">No matches</div>}>
+              {(item, i) => (
+                <div
+                  id={`palette-opt-${i()}`}
+                  role="option"
+                  aria-selected={i() === at()}
+                  class="palette-item"
+                  classList={{ on: i() === at() }}
+                  onMouseMove={() => setAt(i())}
+                  onClick={() => pick(item)}
+                >
+                  <Show when={item.url} fallback={<Icon name="star" />}>
+                    <img class="favicon" draggable={false} src={faviconUrl(item.url)} alt="" width="16" height="16" />
+                  </Show>
+                  <span class="title">{item.title || item.url}</span>
+                  <span class="palette-kind">{KIND[item.kind]}</span>
+                </div>
+              )}
+            </For>
+          </div>
         </div>
       </div>
     </Show>

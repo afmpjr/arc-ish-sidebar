@@ -17,6 +17,7 @@ import {
   copyText,
   faviconUrl,
   groups,
+  handleRowKeyDown,
   moveTabToSpace,
   moveToSpaceItems,
   newTab,
@@ -28,6 +29,7 @@ import {
   ungroupGroup,
   ungroupTab,
   type OpenTab,
+  type TabGroup,
 } from './state';
 
 /** Every tab of the current window, live. Drag one onto a folder to save it. */
@@ -48,12 +50,12 @@ export function TabsSection() {
         )}
       </For>
       <div class="new-tab-line">
-        <div class="tab-row new-tab" onClick={() => void newTab()}>
+        <button type="button" class="tab-row new-tab" onClick={() => void newTab()}>
           <Icon name="plus" />
           <span class="title muted">New Tab</span>
-        </div>
+        </button>
         <Show when={clearable().length > 0}>
-          <button class="clear-link" title="Archive the open tabs of this space (not groups)" onClick={() => void clearTabs()}>
+          <button type="button" class="clear-link" title="Archive the open tabs of this space (not groups)" onClick={() => void clearTabs()}>
             Clear
           </button>
         </Show>
@@ -68,7 +70,14 @@ const [pinnedOpen, setPinnedOpen] = createSignal(false);
 function PinnedGroup() {
   return (
     <Show when={pinnedTabs().length > 0}>
-      <div class="group-head" onClick={() => setPinnedOpen(!pinnedOpen())}>
+      <div
+        class="group-head"
+        role="button"
+        tabIndex={0}
+        aria-expanded={pinnedOpen()}
+        onClick={() => setPinnedOpen(!pinnedOpen())}
+        onKeyDown={(e) => handleRowKeyDown(e, () => setPinnedOpen(!pinnedOpen()))}
+      >
         <Icon name="chevron" class={pinnedOpen() ? 'chev open' : 'chev'} />
         <span class="group-chip g-grey">Pinned</span>
         <span class="muted">{pinnedTabs().length}</span>
@@ -101,6 +110,11 @@ function GroupHeader(props: { id: number }) {
       onCleanup(dispose);
     });
   };
+  const groupMenu = (e: MouseEvent, group: TabGroup) =>
+    openCtx(e, [
+      { label: group.collapsed ? 'Expand group' : 'Collapse group', run: () => toggleGroup(group.id) },
+      { label: 'Ungroup tabs', run: () => ungroupGroup(group.id) },
+    ]);
   return (
     <Show when={g()}>
       {(group) => (
@@ -108,13 +122,12 @@ function GroupHeader(props: { id: number }) {
           ref={attach}
           class="group-head"
           classList={{ collapsed: group().collapsed, over: over() }}
+          role="button"
+          tabIndex={0}
+          aria-expanded={!group().collapsed}
           onClick={() => toggleGroup(group().id)}
-          onContextMenu={(e) =>
-            openCtx(e, [
-              { label: group().collapsed ? 'Expand group' : 'Collapse group', run: () => toggleGroup(group().id) },
-              { label: 'Ungroup tabs', run: () => ungroupGroup(group().id) },
-            ])
-          }
+          onKeyDown={(e) => handleRowKeyDown(e, () => toggleGroup(group().id), (ev) => groupMenu(ev, group()))}
+          onContextMenu={(e) => groupMenu(e, group())}
         >
           <Icon name="chevron" class={group().collapsed ? 'chev' : 'chev open'} />
           <span class={`group-chip g-${group().color}`}>{group().title || 'Group'}</span>
@@ -174,9 +187,12 @@ function TabRow(props: { tab: OpenTab }) {
       ref={el}
       class="tab-row"
       classList={{ active: props.tab.active, grouped: props.tab.groupId >= 0, pinned: props.tab.pinned, over: over() }}
+      role="button"
+      tabIndex={0}
       onContextMenu={menu}
       title={props.tab.url}
       onClick={() => void activateTab(props.tab.id)}
+      onKeyDown={(e) => handleRowKeyDown(e, () => void activateTab(props.tab.id), menu)}
       onAuxClick={(e) => {
         if (e.button === 1) void closeTab(props.tab.id); // middle click closes
       }}

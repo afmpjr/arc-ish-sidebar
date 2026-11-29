@@ -53,6 +53,7 @@ function Options() {
   };
   const manifest = browser.runtime.getManifest();
   const [msg, setMsg] = createSignal('');
+  let fileInput: HTMLInputElement | undefined;
   const [commands, { refetch }] = createResource(() => browser.commands.getAll());
   // Shortcuts are edited in another tab: re-read them when this page is shown again.
   const onShow = () => document.visibilityState === 'visible' && void refetch();
@@ -109,6 +110,7 @@ function Options() {
                 href={`#${s.id}`}
                 class="nav-item"
                 classList={{ on: section() === s.id }}
+                aria-current={section() === s.id ? 'page' : undefined}
                 onClick={(e) => {
                   e.preventDefault();
                   go(s.id);
@@ -305,10 +307,8 @@ function Options() {
                   <b>Import</b>
                   <small>Replaces the current folders, favorites and spaces.</small>
                 </span>
-                <label class="btn">
-                  Import
-                  <input type="file" accept="application/json" hidden onChange={(e) => void importJson(e)} />
-                </label>
+                <button type="button" onClick={() => fileInput?.click()}>Import</button>
+                <input ref={fileInput} type="file" accept="application/json" hidden onChange={(e) => void importJson(e)} />
               </div>
             </div>
             <Show when={msg()}>

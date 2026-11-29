@@ -1,5 +1,6 @@
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Icon } from './Icon';
+import { openPopup, setOpenPopup, togglePopup } from './state';
 
 interface Item {
   id: number;
@@ -35,7 +36,7 @@ async function load(): Promise<Item[]> {
 
 /** Arc-style downloads button: recent files, click opens one. */
 export function DownloadsButton() {
-  const [open, setOpen] = createSignal(false);
+  const open = () => openPopup() === 'downloads';
   const [items, setItems] = createSignal<Item[]>([]);
   const [busy, setBusy] = createSignal(0);
 
@@ -48,14 +49,9 @@ export function DownloadsButton() {
     void refresh();
     browser.downloads.onCreated.addListener(refresh);
     browser.downloads.onChanged.addListener(refresh);
-    const close = () => setOpen(false);
-    window.addEventListener('click', close);
-    window.addEventListener('blur', close);
     onCleanup(() => {
       browser.downloads.onCreated.removeListener(refresh);
       browser.downloads.onChanged.removeListener(refresh);
-      window.removeEventListener('click', close);
-      window.removeEventListener('blur', close);
     });
   });
 
@@ -65,17 +61,19 @@ export function DownloadsButton() {
         class="icon-btn"
         classList={{ busy: busy() > 0 }}
         aria-label="Downloads"
+        aria-expanded={open()}
+        aria-haspopup="true"
         title="Downloads"
         onClick={(e) => {
           e.stopPropagation();
           if (!open()) void refresh();
-          setOpen(!open());
+          togglePopup('downloads');
         }}
       >
         <Icon name="download" />
       </button>
       <Show when={open()}>
-        <div class="downloads-pop" onClick={(e) => e.stopPropagation()}>
+        <div class="downloads-pop" role="region" aria-label="Recent downloads" onClick={(e) => e.stopPropagation()}>
           <For each={items()} fallback={<div class="dl-empty">No downloads yet</div>}>
             {(d) => (
               <button
@@ -83,7 +81,7 @@ export function DownloadsButton() {
                 disabled={!d.exists}
                 onClick={() => {
                   void (d.exists ? browser.downloads.open(d.id) : undefined);
-                  setOpen(false);
+                  setOpenPopup(null);
                 }}
               >
                 <Show when={d.icon} fallback={<span class="dl-icon" />}>
