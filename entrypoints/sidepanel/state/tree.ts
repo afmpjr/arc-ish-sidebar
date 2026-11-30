@@ -300,9 +300,9 @@ export const nextPinId = (id: string) => {
   return list[list.findIndex((p) => p.id === id) + 1]?.id;
 };
 
-export function pinNode(id: string) {
+export function pinNode(id: string, beforeId?: string) {
   const n = snapshot().find((x) => x.id === id);
-  if (n?.type === 'link' && n.url) addPin(n.url, n.title);
+  if (n?.type === 'link' && n.url) addPin(n.url, n.title, beforeId, openTabForNode(id)?.id);
 }
 
 export function editPin(id: string, patch: { title?: string; url?: string; icon?: string | null }) {

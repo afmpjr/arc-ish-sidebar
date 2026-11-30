@@ -20,6 +20,7 @@ import {
   loaded,
   move,
   movePin,
+  movePinnedTab,
   moveNodeToSpace,
   movePinToSpace,
   moveTabToSpace,
@@ -75,11 +76,14 @@ export default function App() {
           return;
         }
 
-        // Pinned tiles: reorder a pin, or pin a tab / link.
-        if (target && (typeof target.data.pinId === 'string' || target.data.pinsEnd === true)) {
-          const beforeId = target.data.side === 'before' ? String(target.data.pinId) : undefined;
-          const afterId = target.data.side === 'after' ? String(target.data.pinId) : undefined;
-          if (typeof source.data.pinId === 'string') {
+        // Pinned tiles: reorder a pin or Chrome-pinned tab, or pin a tab / link.
+        if (target && (typeof target.data.pinId === 'string' || typeof target.data.pinnedTabId === 'number' || target.data.pinsEnd === true)) {
+          const beforeId = target.data.side === 'before' && typeof target.data.pinId === 'string' ? target.data.pinId : undefined;
+          const afterId = target.data.side === 'after' && typeof target.data.pinId === 'string' ? target.data.pinId : undefined;
+          const insertBefore = beforeId ?? (afterId ? nextPinId(afterId) : undefined);
+          if (typeof source.data.pinnedTabId === 'number' && typeof target.data.pinnedTabId === 'number') {
+            void movePinnedTab(source.data.pinnedTabId, target.data.pinnedTabId, target.data.side === 'after' ? 'after' : 'before');
+          } else if (typeof source.data.pinId === 'string') {
             if (afterId) movePin(source.data.pinId, afterId, 'after');
             else if (beforeId) movePin(source.data.pinId, beforeId, 'before');
             else moveToEnd(source.data.pinId);
@@ -87,11 +91,11 @@ export default function App() {
             addPin(
               source.data.tabUrl,
               String(source.data.tabTitle ?? ''),
-              beforeId ?? (afterId ? nextPinId(afterId) : undefined),
+              insertBefore,
               typeof source.data.tabId === 'number' ? source.data.tabId : undefined,
             );
           } else if (typeof source.data.id === 'string') {
-            pinNode(source.data.id);
+            pinNode(source.data.id, insertBefore);
           }
           return;
         }

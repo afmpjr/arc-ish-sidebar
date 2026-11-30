@@ -264,6 +264,18 @@ try {
       const moved = await order();
       assert.equal(moved[0], 'example.org');
       assert.equal(moved[1], 'example.com');
+      // Dragging a Chrome-pinned TabTile onto the left side of another TabTile inside Favorites reorders them.
+      await page.locator('.pins .tile').nth(1).dragTo(page.locator('.pins .tile').nth(0), { targetPosition: { x: 6, y: 20 } });
+      await page.waitForFunction(
+        () => {
+          const now = [...document.querySelectorAll('.pins .tile img.favicon')].map(
+            (i) => decodeURIComponent(i.src).match(/pageUrl=https?:\/\/([^/&]+)/)?.[1],
+          );
+          return now[0] === 'example.com' && now[1] === 'example.org';
+        },
+        null,
+        { timeout: 8000 },
+      );
     } finally {
       await page.evaluate(async ({ a, b }) => {
         await chrome.tabs.remove(b).catch(() => {});

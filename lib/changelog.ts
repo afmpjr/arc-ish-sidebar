@@ -1,6 +1,13 @@
 /** Newest first. Keep in step with "version" in package.json (it becomes the manifest version). */
 export const CHANGELOG: { version: string; changes: string[] }[] = [
   {
+    version: '0.2.1',
+    changes: [
+      'Chrome-pinned tiles inside Favorites can now be dragged to reorder and accept dropped tabs/links.',
+      'Right-click empty space in Favorites to add the current tab to favorites.',
+    ],
+  },
+  {
     version: '0.2.0',
     changes: [
       'Arc-style pinned links: closing a tab keeps its shortcut and always reopens at its saved default URL.',

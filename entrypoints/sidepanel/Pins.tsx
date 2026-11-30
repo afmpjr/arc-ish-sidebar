@@ -1,12 +1,13 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine';
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
-import { normalizeUrl } from '@/lib/tree';
+import { isHttpUrl, normalizeUrl } from '@/lib/tree';
 import type { Pin } from '@/lib/types';
 import { Icon } from './Icon';
 import { originOf, titleCount } from '@/lib/badge';
 import {
   activateTab,
+  addPin,
   allTabs,
   closeTab,
   copyText,
@@ -62,9 +63,9 @@ const tiles = createMemo((): (Pin | OpenTab)[] => {
 });
 const isTab = (x: Pin | OpenTab): x is OpenTab => 'groupId' in x;
 
-/** True when the dragged thing can become a pin (a pin, an open tab or a tree node). */
+/** True when the dragged thing can become a pin or reorder inside Favorites. */
 const pinnable = (d: Record<string | symbol, unknown>) =>
-  typeof d.pinId === 'string' || typeof d.tabUrl === 'string' || typeof d.id === 'string';
+  typeof d.pinId === 'string' || typeof d.pinnedTabId === 'number' || typeof d.tabUrl === 'string' || typeof d.id === 'string';
 
 /** Arc-style grid of pinned sites at the top. Drop a tab or link here to pin it. */
 export function PinsGrid() {
@@ -83,8 +84,16 @@ export function PinsGrid() {
     onCleanup(dispose);
   });
 
+  const gridMenu = (e: MouseEvent) => {
+    const active = allTabs().find((t) => t.active && isHttpUrl(t.url));
+    if (!active) return;
+    openCtx(e, [
+      { label: 'Add current tab to favorites', run: () => addPin(active.url, active.title, undefined, active.id) },
+    ]);
+  };
+
   return (
-    <div ref={el} class="pins" classList={{ over: over() }}>
+    <div ref={el} class="pins" classList={{ over: over() }} onContextMenu={gridMenu}>
       <For each={tiles()}>{(item) => (isTab(item) ? <TabTile tab={item} /> : <Tile pin={item} />)}</For>
       <Show when={tiles().length === 0}>
         <div class="pins-hint">
@@ -182,8 +191,30 @@ function Tile(props: { pin: Pin }) {
   );
 }
 
-/** A Chrome-pinned tab shown as a favorite: click focuses it, the x unpins it back to the list. */
+/** A Chrome-pinned tab shown as a favorite: click focuses it, drag reorders it, x unpins it back to the list. */
 function TabTile(props: { tab: OpenTab }) {
+  let el!: HTMLDivElement;
+  const [side, setSide] = createSignal<'before' | 'after' | null>(null);
+
+  onMount(() => {
+    const dispose = combine(
+      draggable({ element: el, getInitialData: () => ({ pinnedTabId: props.tab.id }) }),
+      dropTargetForElements({
+        element: el,
+        canDrop: ({ source }) => pinnable(source.data) && source.data.pinnedTabId !== props.tab.id,
+        getData: ({ input, element }) => {
+          const r = element.getBoundingClientRect();
+          return { pinnedTabId: props.tab.id, side: input.clientX - r.left < r.width / 2 ? 'before' : 'after' };
+        },
+        onDragEnter: ({ self }) => setSide(self.data.side as 'before' | 'after'),
+        onDrag: ({ self }) => setSide(self.data.side as 'before' | 'after'),
+        onDragLeave: () => setSide(null),
+        onDrop: () => setSide(null),
+      }),
+    );
+    onCleanup(dispose);
+  });
+
   const menu = (e: MouseEvent) =>
     openCtx(e, [
       { label: 'Open', run: () => void activateTab(props.tab.id) },
@@ -193,8 +224,10 @@ function TabTile(props: { tab: OpenTab }) {
     ]);
   return (
     <div
+      ref={el}
       class="tile"
       classList={{ active: props.tab.active }}
+      data-side={side() ?? ''}
       role="button"
       tabIndex={0}
       aria-label={props.tab.title}

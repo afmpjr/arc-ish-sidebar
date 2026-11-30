@@ -131,6 +131,22 @@ export const pinTab = (id: number, pinned: boolean) => void browser.tabs.update(
 export const toggleMute = (id: number, muted: boolean) => void browser.tabs.update(id, { muted });
 export const duplicateTab = (id: number) => void browser.tabs.duplicate(id);
 
+/** Reorders a Chrome-pinned tab relative to another pinned tab in the strip. */
+export async function movePinnedTab(tabId: number, targetTabId: number, side: 'before' | 'after') {
+  if (tabId === targetTabId) return;
+  const list = pinnedTabs();
+  const fromIdx = list.findIndex((t) => t.id === tabId);
+  const toIdx = list.findIndex((t) => t.id === targetTabId);
+  if (fromIdx < 0 || toIdx < 0) return;
+  const targetTab = await browser.tabs.get(targetTabId).catch(() => undefined);
+  if (!targetTab) return;
+  let index = targetTab.index;
+  if (side === 'after' && fromIdx > toIdx) index += 1;
+  if (side === 'before' && fromIdx < toIdx) index = Math.max(0, index - 1);
+  await browser.tabs.move(tabId, { index }).catch(() => {});
+  scheduleTabs();
+}
+
 export const toggleGroup = (id: number) => {
   const g = groups()[id];
   if (g) void browser.tabGroups.update(id, { collapsed: !g.collapsed });
