@@ -204,7 +204,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .menu-head { padding: 6px 10px 2px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
 .menu-head:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--border); padding-top: 8px; }
-.group-head.over, .tab-row.over { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--hover); }
+.group-head.over, .tab-row.over, .pinned-area.over { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--hover); border-radius: 8px; }
 
 /* Quick search */
 .palette-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, 0.35); padding: 40px 10px 0; }

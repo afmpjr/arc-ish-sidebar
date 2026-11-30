@@ -1,6 +1,15 @@
 /** Newest first. Keep in step with "version" in package.json (it becomes the manifest version). */
 export const CHANGELOG: { version: string; changes: string[] }[] = [
   {
+    version: '0.2.0',
+    changes: [
+      'Arc-style pinned links: closing a tab keeps its shortcut and always reopens at its saved default URL.',
+      'New Tab and Clear now sit above loose tabs; tabs bound to Favorites or folders no longer duplicate below.',
+      'Drag an open tab directly into an empty space pinned area (or use Add current tab) to pin and bind it.',
+      'Hardened incognito isolation, serialized session storage, WCAG AA contrast, full keyboard/ARIA support, and visible dist/chrome-mv3 output.',
+    ],
+  },
+  {
     version: '0.1.0',
     changes: [
       'Arc-style menus: rename, icon, duplicate, nested folder, folder to space, edit pinned page, mute, move to.',

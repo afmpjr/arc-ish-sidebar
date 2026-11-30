@@ -1,5 +1,5 @@
-import { createEffect, onCleanup, onMount, Show } from 'solid-js';
-import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
+import { createEffect, createSignal, onCleanup, onMount, Show } from 'solid-js';
+import { dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import type { Zone } from '@/lib/types';
 import { Dialogs } from './Dialogs';
 import { SpaceHeader } from './Space';
@@ -25,6 +25,7 @@ import {
   moveTabToSpace,
   moveToEnd,
   saveTabAt,
+  saveTabToSpaceRoot,
   nextPinId,
   pinNode,
   rootsInSpace,
@@ -35,6 +36,22 @@ import {
 const isZone = (z: unknown): z is Zone => z === 'before' || z === 'after' || z === 'inside';
 
 export default function App() {
+  const [pinnedOver, setPinnedOver] = createSignal(false);
+  const attachPinned = (el: HTMLElement) => {
+    onMount(() => {
+      const stop = dropTargetForElements({
+        element: el,
+        canDrop: ({ source }) => typeof source.data.tabUrl === 'string',
+        getData: () => ({ pinnedRoot: true }),
+        onDragEnter: ({ location }) => setPinnedOver(location.current.dropTargets[0]?.element === el),
+        onDrag: ({ location }) => setPinnedOver(location.current.dropTargets[0]?.element === el),
+        onDragLeave: () => setPinnedOver(false),
+        onDrop: () => setPinnedOver(false),
+      });
+      onCleanup(stop);
+    });
+  };
+
   onMount(() => {
     let disposeInit: (() => void) | undefined;
     void init().then((d) => (disposeInit = d));
@@ -78,6 +95,15 @@ export default function App() {
           }
           return;
         }
+        if (target?.data.pinnedRoot === true && typeof source.data.tabUrl === 'string') {
+          saveTabToSpaceRoot(
+            source.data.tabUrl,
+            String(source.data.tabTitle ?? ''),
+            typeof source.data.tabId === 'number' ? source.data.tabId : undefined,
+          );
+          return;
+        }
+
         const targetId = target?.data.id;
         const zone = target?.data.zone;
         if (typeof targetId !== 'string' || !isZone(zone)) return;
@@ -116,18 +142,20 @@ export default function App() {
 
       <main class="tree">
         <Show when={loaded()}>
-          <SpaceHeader />
-          <Show when={rootsInSpace().length > 0}>
-            <div role="tree" aria-label="Saved folders and links">
-              <Level parentId={null} depth={0} />
-            </div>
-          </Show>
-          <Show when={rootsInSpace().length === 0 && tabs().length === 0}>
-            <div class="space-empty">
-              <strong>{activeSpace().name} is empty</strong>
-              <span>Open a tab, or use + below to add folders and links. Drag tabs onto the favorites above to pin them.</span>
-            </div>
-          </Show>
+          <section ref={attachPinned} class="pinned-area" classList={{ over: pinnedOver() }}>
+            <SpaceHeader />
+            <Show when={rootsInSpace().length > 0}>
+              <div role="tree" aria-label="Saved folders and links">
+                <Level parentId={null} depth={0} />
+              </div>
+            </Show>
+            <Show when={rootsInSpace().length === 0 && tabs().length === 0}>
+              <div class="space-empty">
+                <strong>{activeSpace().name} is empty</strong>
+                <span>Open a tab, or use + below to add folders and links. Drag tabs onto the favorites above to pin them.</span>
+              </div>
+            </Show>
+          </section>
           <TabsSection />
         </Show>
       </main>

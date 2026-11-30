@@ -180,7 +180,15 @@ export function addLive() {
 export async function addCurrentTab() {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   if (!tab?.url || !isHttpUrl(tab.url)) return;
-  add({ type: 'link', title: clip(tab.title || tab.url, MAX_TITLE), url: tab.url });
+  const id = add({ type: 'link', title: clip(tab.title || tab.url, MAX_TITLE), url: tab.url });
+  if (tab.id != null) void bindTab(tab.id, id);
+}
+
+/** Drop of an open tab onto a space's pinned area (when empty or below existing items). */
+export function saveTabToSpaceRoot(url: string, title: string, tabId?: number) {
+  if (!isHttpUrl(url)) return;
+  const id = add({ type: 'link', title: clip(title || url, MAX_TITLE), url });
+  if (tabId != null) void bindTab(tabId, id);
 }
 
 export function updateNode(id: string, patch: { title?: string; query?: string }) {
