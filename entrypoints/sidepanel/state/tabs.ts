@@ -177,15 +177,14 @@ export async function archiveTabs(ids: number[]) {
 }
 
 /** Tabs after this one in the list, same rules as Clear (loose, unpinned). */
-export const tabsBelow = (id: number) => {
-  const list = tabs();
+export const tabsBelow = (id: number, list: OpenTab[] = tabs()) => {
   const at = list.findIndex((t) => t.id === id);
   return at < 0 ? [] : list.slice(at + 1).filter((t) => t.groupId < 0);
 };
 
-/** Tabs Clear would archive: this space's loose tabs, except the one being viewed. */
-export const clearable = () => tabs().filter((t) => t.groupId < 0 && !t.active);
-export const clearTabs = () => archiveTabs(clearable().map((t) => t.id));
+/** Tabs Clear would archive: loose tabs, except the one being viewed. */
+export const clearableFrom = (list: OpenTab[]) => list.filter((t) => t.groupId < 0 && !t.active);
+export const clearTabsFrom = (list: OpenTab[]) => archiveTabs(clearableFrom(list).map((t) => t.id));
 
 export async function reopenArchived(id: string) {
   const item = archived().find((a) => a.id === id);

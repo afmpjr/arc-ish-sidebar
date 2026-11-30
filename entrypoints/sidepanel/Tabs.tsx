@@ -18,13 +18,13 @@ import {
   faviconUrl,
   groups,
   handleRowKeyDown,
+  looseTabs,
   moveTabToSpace,
   moveToSpaceItems,
   newTab,
   openCtx,
   pinTab,
   pinnedTabs,
-  tabs,
   toggleGroup,
   ungroupGroup,
   ungroupTab,
@@ -32,23 +32,10 @@ import {
   type TabGroup,
 } from './state';
 
-/** Every tab of the current window, live. Drag one onto a folder to save it. */
+/** Loose tabs of the current space ("Today" below New Tab). Tabs bound to Favorites or Tree shortcuts live above. */
 export function TabsSection() {
   return (
     <section class="tabs">
-      <PinnedGroup />
-      <For each={tabs()}>
-        {(tab, i) => (
-          <>
-            <Show when={groupOf(tab) && isFirstInGroup(tab, i())}>
-              <GroupHeader id={tab.groupId} />
-            </Show>
-            <Show when={!groupOf(tab)?.collapsed}>
-              <TabRow tab={tab} />
-            </Show>
-          </>
-        )}
-      </For>
       <div class="new-tab-line">
         <button type="button" class="tab-row new-tab" onClick={() => void newTab()}>
           <Icon name="plus" />
@@ -60,6 +47,19 @@ export function TabsSection() {
           </button>
         </Show>
       </div>
+      <For each={looseTabs()}>
+        {(tab, i) => (
+          <>
+            <Show when={groupOf(tab) && isFirstInGroup(tab, i())}>
+              <GroupHeader id={tab.groupId} />
+            </Show>
+            <Show when={!groupOf(tab)?.collapsed}>
+              <TabRow tab={tab} />
+            </Show>
+          </>
+        )}
+      </For>
+      <PinnedGroup />
     </section>
   );
 }
@@ -90,7 +90,7 @@ function PinnedGroup() {
 }
 
 const groupOf = (t: OpenTab) => (t.groupId >= 0 ? groups()[t.groupId] : undefined);
-const isFirstInGroup = (t: OpenTab, idx: number) => idx <= 0 || tabs()[idx - 1]!.groupId !== t.groupId;
+const isFirstInGroup = (t: OpenTab, idx: number) => idx <= 0 || looseTabs()[idx - 1]!.groupId !== t.groupId;
 
 /** Chrome tab group label: colored chip with the group name, click to collapse. */
 function GroupHeader(props: { id: number }) {
@@ -166,7 +166,7 @@ function TabRow(props: { tab: OpenTab }) {
 
   const menu = (e: MouseEvent) => {
     const t = props.tab;
-    const below = tabsBelow(t.id);
+    const below = tabsBelow(t.id, looseTabs());
     openCtx(e, [
       { label: 'Copy link', run: () => copyText(t.url) },
       ...(isHttpUrl(t.url) ? [{ label: 'Add to favorites', run: () => addPin(t.url, t.title) }] : []),

@@ -67,7 +67,12 @@ export default function App() {
             else if (beforeId) movePin(source.data.pinId, beforeId, 'before');
             else moveToEnd(source.data.pinId);
           } else if (typeof source.data.tabUrl === 'string') {
-            addPin(source.data.tabUrl, String(source.data.tabTitle ?? ''), beforeId ?? (afterId ? nextPinId(afterId) : undefined));
+            addPin(
+              source.data.tabUrl,
+              String(source.data.tabTitle ?? ''),
+              beforeId ?? (afterId ? nextPinId(afterId) : undefined),
+              typeof source.data.tabId === 'number' ? source.data.tabId : undefined,
+            );
           } else if (typeof source.data.id === 'string') {
             pinNode(source.data.id);
           }
@@ -79,7 +84,13 @@ export default function App() {
 
         if (typeof source.data.id === 'string') move(source.data.id, targetId, zone);
         else if (typeof source.data.tabUrl === 'string') {
-          saveTabAt(source.data.tabUrl, String(source.data.tabTitle ?? ''), targetId, zone);
+          saveTabAt(
+            source.data.tabUrl,
+            String(source.data.tabTitle ?? ''),
+            targetId,
+            zone,
+            typeof source.data.tabId === 'number' ? source.data.tabId : undefined,
+          );
         }
       },
     });

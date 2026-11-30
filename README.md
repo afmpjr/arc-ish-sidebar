@@ -50,8 +50,9 @@ To package a distributable zip: `pnpm zip` (outputs to `dist/`).
   tabs, tab groups and spaces each have one.
 - Arc-style menus: Rename, Change icon (emoji), Duplicate, New nested folder, Turn folder into space, Move to,
   Edit pinned page (replace URL with current / edit), Mute, Archive tab / tabs below. Submenus expand inline.
-- The space title row has a "..." menu (rename, icon, theme color, delete). "Clear" next to New Tab archives the
-  loose open tabs of the space (not the active one, not groups); the Archive button in the bottom bar reopens them.
+- Saved links in folders and Favorites act like Arc pinned tabs: opening one binds the Chrome tab to that shortcut (without duplicating it below `New Tab`), keeps it bound even if you navigate in-place, and closing the tab (with `Ctrl/Cmd+W`, middle-click, `-` button, or context menu `Close tab`) closes only the Chrome tab while keeping the shortcut. Reopening always loads the saved default URL. Only loose tabs below `New Tab` are closed/archived by `Close` or `Clear`.
+- Open tabs below `New Tab`: click to switch, middle-click or `x` to close, drag onto a folder or Favorites to save/pin. Chrome tab groups appear as colored labels: click to collapse, drop a tab on a label to add it to the group. The collapsed "Pinned" label lists Chrome-pinned tabs. `Clear` (next to `New Tab`) archives only the loose tabs below `New Tab`; `Archive` in the bottom bar reopens them.
+- The space title row has a `...` menu (rename, icon, theme color, delete).
 - Settings > Keyboard shortcuts lists the current keys, links to Chrome's shortcut page (the only place keys are
   edited) and explains the rules; the list refreshes when you come back to the tab.
 - Keyboard & accessibility: full keyboard navigation (`Tab`, `Enter`/`Space`, `ArrowLeft`/`ArrowRight` on folders, `ArrowUp`/`ArrowDown` in menus/palette, `Shift+F10`/`ContextMenu` for item actions, `Esc` to close dialogs/menus with focus restoration) and WCAG AA contrast.

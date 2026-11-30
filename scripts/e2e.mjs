@@ -73,7 +73,7 @@ try {
     chrome.storage.local.set({
       tree: [
         { id: 'f1', parentId: null, type: 'folder', title: 'Work' },
-        { id: 'l1', parentId: null, type: 'link', title: 'Example', url: 'https://example.com/' },
+        { id: 'l1', parentId: null, type: 'link', title: 'Example', url: 'https://example.com/?pinned=1' },
         { id: 'f2', parentId: null, type: 'folder', title: 'Empty' },
       ],
     }),
@@ -128,6 +128,9 @@ try {
   await step('open tabs section lists other tabs live, hides own pages', async () => {
     await tabRow('Example Domain').waitFor({ timeout: 10000 });
     assert.equal(await page.locator('.tab-row', { hasText: 'Sidebar' }).count(), 0);
+    const newTabBox = await page.locator('.new-tab').boundingBox();
+    const rowBox = await tabRow('Example Domain').boundingBox();
+    assert.ok(newTabBox && rowBox && newTabBox.y < rowBox.y, 'New Tab should appear above loose open tabs');
   });
 
   await step('click on an open tab activates it', async () => {
@@ -147,6 +150,12 @@ try {
     const saved = (await tree()).find((n) => n.url === 'https://example.com/' && n.parentId === 'f1');
     assert.ok(saved, 'link not saved inside Work');
     assert.equal(saved.type, 'link');
+    // Arc behavior: once saved to a folder, the open tab lives in the shortcut and leaves the loose list.
+    assert.equal(await page.locator('.tab-row', { hasText: 'Example Domain' }).count(), 0);
+    // Remove the temporary shortcut so `other` returns as a loose tab for subsequent loose-tab tests.
+    await page.locator('.node .row', { hasText: 'Example Domain' }).first().click({ button: 'right' });
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await tabRow('Example Domain').waitFor({ timeout: 5000 });
   });
 
   await step('dragging an open tab onto the pins grid pins it; reload keeps it', async () => {
@@ -418,16 +427,39 @@ try {
     );
   });
 
-  await step('click link opens tab, second click focuses it', async () => {
+  await step('click link opens tab, keeps shortcut on close, and reopens at default URL', async () => {
     const before = ctx.pages().length;
     await row('Example').click();
     await page.waitForTimeout(1500);
     assert.equal(ctx.pages().length, before + 1);
-    assert.ok(ctx.pages().some((p) => p.url().startsWith('https://example.com')));
+    const opened = ctx.pages().find((p) => p.url().startsWith('https://example.com/?pinned=1'));
+    assert.ok(opened, 'expected tab at default saved URL');
+    // Bound tab lives on the Tree shortcut, not below New Tab.
+    assert.equal(await page.locator('.tab-row', { hasText: 'Example Domain' }).count(), 0);
+    // Navigating away in-place keeps the tab bound to the shortcut.
+    await opened.goto('https://example.com/?subpage=2');
+    await page.waitForTimeout(400);
+    assert.equal(await page.locator('.tab-row', { hasText: 'Example Domain' }).count(), 0);
     await page.bringToFront();
     await row('Example').click();
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(600);
     assert.equal(ctx.pages().length, before + 1);
+    // Closing the tab via the Tree close button closes the Chrome tab while keeping the shortcut.
+    await page.bringToFront();
+    await row('Example').hover();
+    await row('Example').locator('.row-close').click();
+    await page.waitForTimeout(600);
+    assert.ok(opened.isClosed(), 'Chrome tab should close');
+    await row('Example').waitFor({ timeout: 5000 });
+    // Reopening uses the original default URL, not the navigated subpage.
+    await row('Example').click();
+    await page.waitForTimeout(1200);
+    const reopened = ctx.pages().find((p) => p.url().startsWith('https://example.com/?pinned=1'));
+    assert.ok(reopened, 'reopened tab should use the saved default URL');
+    await page.bringToFront();
+    await row('Example').hover();
+    await row('Example').locator('.row-close').click();
+    await page.waitForTimeout(400);
   });
 
   await step('delete folder with children needs confirmation', async () => {

@@ -2,6 +2,7 @@ import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine';
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
+import { titleCount } from '@/lib/badge';
 import { childrenOf, isDescendant, normalizeUrl } from '@/lib/tree';
 import type { LiveItem, TreeNode, Zone } from '@/lib/types';
 import { EditForm } from './EditForm';
@@ -11,6 +12,7 @@ import {
   addNestedFolder,
   askConfirm,
   askIcon,
+  closeTab,
   copyAllLinks,
   copyText,
   deleteNode,
@@ -24,6 +26,8 @@ import {
   moveNodeToSpace,
   moveToSpaceItems,
   openCtx,
+  openTabForNode,
+  openTreeLink,
   openUrl,
   pinNode,
   setEditing,
@@ -31,6 +35,7 @@ import {
   spaces,
   store,
   toggleCollapsed,
+  toggleMute,
 } from './state';
 
 function nodeMenu(e: MouseEvent, node: TreeNode) {
@@ -49,8 +54,10 @@ function nodeMenu(e: MouseEvent, node: TreeNode) {
     run: () => void askIcon().then((v) => v !== null && setNodeIcon(node.id, v)),
   };
   if (node.type === 'link') {
+    const open = openTabForNode(node.id);
     return openCtx(e, [
-      { label: 'Open', run: () => node.url && void openUrl(node.url) },
+      { label: 'Open', run: () => void openTreeLink(node) },
+      ...(open ? [{ label: 'Close tab', run: () => void closeTab(open.id) }] : []),
       { label: 'Rename...', run: () => setEditing(node.id) },
       icon,
       { label: 'Duplicate', run: () => duplicateNodeById(node.id) },
@@ -129,12 +136,14 @@ function Row(props: { node: TreeNode; depth: number }) {
     onCleanup(dispose);
   });
 
-  const isActive = () => props.node.type === 'link' && !!props.node.url && normalizeUrl(props.node.url) === activeUrl();
+  const boundTab = () => (props.node.type === 'link' ? openTabForNode(props.node.id) : undefined);
+  const isActive = () =>
+    boundTab()?.active ?? (props.node.type === 'link' && !!props.node.url && normalizeUrl(props.node.url) === activeUrl());
   const data = () => live()[props.node.id];
 
   const onClick = () => {
     if (editing() === props.node.id) return;
-    if (props.node.type === 'link' && props.node.url) void openUrl(props.node.url);
+    if (props.node.type === 'link' && props.node.url) void openTreeLink(props.node);
     else toggleCollapsed(props.node.id);
   };
 
@@ -155,13 +164,17 @@ function Row(props: { node: TreeNode; depth: number }) {
       <div
         ref={el}
         class="row"
-        classList={{ active: isActive() }}
+        classList={{ active: isActive(), open: !!boundTab() }}
         role="treeitem"
         tabIndex={0}
         aria-expanded={props.node.type !== 'link' ? !props.node.collapsed : undefined}
         data-drop={zone() ?? ''}
         style={{ '--depth': props.depth }}
         onClick={onClick}
+        onAuxClick={(e) => {
+          const tab = boundTab();
+          if (e.button === 1 && tab) void closeTab(tab.id);
+        }}
         onKeyDown={onKeyDown}
         onContextMenu={(e) => nodeMenu(e, props.node)}
       >
@@ -180,6 +193,39 @@ function Row(props: { node: TreeNode; depth: number }) {
         </Show>
         <Show when={editing() === props.node.id} fallback={<span class="title">{props.node.title}</span>}>
           <EditForm node={props.node} />
+        </Show>
+        <Show when={boundTab()}>
+          {(tab) => (
+            <>
+              <Show when={tab().muted || tab().audible}>
+                <button
+                  class="tab-sound"
+                  aria-label={tab().muted ? 'Unmute tab' : 'Mute tab'}
+                  title={tab().muted ? 'Unmute tab' : 'Mute tab'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleMute(tab().id, !tab().muted);
+                  }}
+                >
+                  <Icon name={tab().muted ? 'volume-off' : 'volume'} />
+                </button>
+              </Show>
+              <Show when={titleCount(tab().title) > 0}>
+                <span class="count tab-count">{titleCount(tab().title)}</span>
+              </Show>
+              <button
+                class="row-close"
+                aria-label="Close tab"
+                title="Close tab (keep shortcut)"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void closeTab(tab().id);
+                }}
+              >
+                <Icon name="minus" />
+              </button>
+            </>
+          )}
         </Show>
         <Show when={props.node.type === 'live' && data()}>
           <span class="count" classList={{ err: !!data()?.error }} title={data()?.error}>

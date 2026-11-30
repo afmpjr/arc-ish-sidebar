@@ -20,7 +20,8 @@ import {
   movePinToSpace,
   moveToSpaceItems,
   openCtx,
-  openUrl,
+  openFavoritePin,
+  openTabForPin,
   pinnedTabs,
   pins,
   removePin,
@@ -119,9 +120,12 @@ function Tile(props: { pin: Pin }) {
     onCleanup(dispose);
   });
 
-  const menu = (e: MouseEvent) =>
-    openCtx(e, [
-      { label: 'Open', run: () => void openUrl(props.pin.url) },
+  const boundTab = () => openTabForPin(props.pin.id);
+  const menu = (e: MouseEvent) => {
+    const open = boundTab();
+    return openCtx(e, [
+      { label: 'Open', run: () => void openFavoritePin(props.pin) },
+      ...(open ? [{ label: 'Close tab', run: () => void closeTab(open.id) }] : []),
       { label: 'Rename...', run: () => void askText('Rename favorite', props.pin.title).then((v) => v && editPin(props.pin.id, { title: v })) },
       { label: 'Change icon...', run: () => void askIcon().then((v) => v !== null && editPin(props.pin.id, { icon: v || null })) },
       {
@@ -139,19 +143,20 @@ function Tile(props: { pin: Pin }) {
       ...moveToSpaceItems(props.pin.spaceId, (to) => movePinToSpace(props.pin.id, to)),
       { label: 'Remove from favorites', danger: true, run: () => removePin(props.pin.id) },
     ]);
+  };
 
   return (
     <div
       ref={el}
       class="tile"
-      classList={{ active: props.pin.id === activePinId() }}
+      classList={{ active: boundTab()?.active || props.pin.id === activePinId() }}
       role="button"
       tabIndex={0}
       aria-label={props.pin.title}
       data-side={side() ?? ''}
       title={props.pin.title}
-      onClick={() => void openUrl(props.pin.url)}
-      onKeyDown={(e) => handleRowKeyDown(e, () => void openUrl(props.pin.url), menu)}
+      onClick={() => void openFavoritePin(props.pin)}
+      onKeyDown={(e) => handleRowKeyDown(e, () => void openFavoritePin(props.pin), menu)}
       onContextMenu={menu}
     >
       <Show

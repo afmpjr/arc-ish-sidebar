@@ -89,13 +89,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
 }
 .tab-row { padding-left: 10px; }
-.tab-close {
+.tab-close, .row-close {
   display: none; flex: none; align-items: center; justify-content: center; width: 22px; height: 22px;
   background: none; border: 0; border-radius: 4px; color: var(--muted); padding: 0;
 }
-.tab-close:hover { background: var(--hover); color: var(--fg); }
-.tab-close .icon { width: 12px; height: 12px; }
-.tab-row:hover .tab-close, .tab-row:focus-within .tab-close, .tab-row.active .tab-close { display: inline-flex; }
+.tab-close:hover, .row-close:hover { background: var(--hover); color: var(--fg); }
+.tab-close .icon, .row-close .icon { width: 12px; height: 12px; }
+.tab-row:hover .tab-close, .tab-row:focus-within .tab-close, .tab-row.active .tab-close,
+.row.open:hover .row-close, .row.open:focus-within .row-close, .row.open.active .row-close { display: inline-flex; }
 
 .pins {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 8px;
@@ -131,7 +132,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   position: absolute; bottom: -4px; right: -4px; min-width: 18px; padding: 0 5px; text-align: center;
   background: var(--danger); color: #fff; border-radius: 9px; font-size: 11px; font-weight: 700; line-height: 18px;
 }
-.tab-row .count { background: var(--danger); }
+.tab-row .count, .row .tab-count { background: var(--danger); }
 
 .tabs .new-tab { color: var(--muted); width: 100%; background: none; border: 0; text-align: left; }
 .tabs .new-tab .icon { width: 16px; height: 16px; }

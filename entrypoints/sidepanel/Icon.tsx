@@ -27,6 +27,7 @@ const paths = {
       <path d="M12 5v14" />
     </>
   ),
+  minus: () => <path d="M5 12h14" />,
   gear: () => (
     <>
       <circle cx="12" cy="12" r="3" />

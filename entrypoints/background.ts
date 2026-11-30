@@ -1,6 +1,6 @@
 import { liveSignature, pollAll, updateBadge } from '@/lib/poll';
 import { stepSpace } from '@/lib/spaces';
-import { activeSpaceItem, paletteItem, spacesItem, tabSpacesItem, updateTabSpaces, treeItem, urlSpacesItem } from '@/lib/storage';
+import { activeSpaceItem, paletteItem, spacesItem, tabSpacesItem, updateBoundTabs, updateTabSpaces, treeItem, urlSpacesItem } from '@/lib/storage';
 import { restoreSpaces, snapshotUrlSpaces } from '@/lib/tabspaces';
 
 export default defineBackground(() => {
@@ -87,6 +87,10 @@ export default defineBackground(() => {
     scheduleBadge();
     const key = String(id);
     void updateTabSpaces((map) => {
+      if (!(key in map)) return false;
+      delete map[key];
+    });
+    void updateBoundTabs((map) => {
       if (!(key in map)) return false;
       delete map[key];
     });

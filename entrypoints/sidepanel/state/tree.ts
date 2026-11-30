@@ -1,16 +1,17 @@
 import { createMemo, createSignal } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
 import type { SearchItem } from '@/lib/search';
-import { activeSpaceItem, archiveItem, liveItem, paletteItem, pinsItem, spacesItem, tabSpacesItem, treeItem } from '@/lib/storage';
+import { activeSpaceItem, archiveItem, boundTabsItem, liveItem, paletteItem, pinsItem, spacesItem, tabSpacesItem, treeItem, updateBoundTabs } from '@/lib/storage';
 import { cleanIcon, collectLinks, duplicateNode, isHttpUrl, liftChildren, moveNode, newId, normalizeUrl, removeNode } from '@/lib/tree';
 import { DEFAULT_QUERY, MAX_PINS, MAX_QUERY, MAX_SPACES, MAX_TITLE, type LiveMap, type Pin, type Space, type TreeNode, type Zone } from '@/lib/types';
 import { activeSpace, activeSpaceId, inSpace, nextSpaceColor, saveSpaces, setActiveSpaceId, setSpaces, spaces, switchSpace } from './spaces';
-import { allTabs, clearTabsTimer, getTabSpaceMap, refreshTabs, scheduleTabs, setArchived, setTabSpaceMap } from './tabs';
+import { activateTab, allTabs, clearableFrom, clearTabsFrom, clearTabsTimer, getTabSpaceMap, refreshTabs, scheduleTabs, setArchived, setTabSpaceMap, tabs, type OpenTab } from './tabs';
 import { clip, setEditing, setLoaded, setPaletteOpen } from './ui';
 
 export const [store, setStore] = createStore<{ nodes: TreeNode[] }>({ nodes: [] });
 export const [live, setLive] = createSignal<LiveMap>({});
 const [allPins, setAllPins] = createSignal<Pin[]>([]);
+const [boundTabs, setBoundTabs] = createSignal<Record<string, string>>({});
 
 export const allPinsList = () => allPins();
 export const pins = createMemo(() => allPins().filter(inSpace));
@@ -39,7 +40,7 @@ export function schedulePersist() {
 
 /** Loads state, subscribes to external changes. Returns a disposer. */
 export async function init(): Promise<() => void> {
-  const [initialTree, initialLive, initialPins, initialArchived, initialSpaces, initialActive, initialTabSpaces, curWin] =
+  const [initialTree, initialLive, initialPins, initialArchived, initialSpaces, initialActive, initialTabSpaces, initialBoundTabs, curWin] =
     await Promise.all([
       treeItem.getValue(),
       liveItem.getValue(),
@@ -48,6 +49,7 @@ export async function init(): Promise<() => void> {
       spacesItem.getValue(),
       activeSpaceItem.getValue(),
       tabSpacesItem.getValue(),
+      boundTabsItem.getValue(),
       browser.windows.getCurrent().catch(() => undefined),
     ]);
   apply(initialTree, true);
@@ -57,6 +59,7 @@ export async function init(): Promise<() => void> {
   setSpaces(initialSpaces);
   setActiveSpaceId(initialActive);
   setTabSpaceMap(initialTabSpaces);
+  setBoundTabs(initialBoundTabs);
   setLoaded(true);
   // The shortcut opens the panel first and asks for the palette a moment before it finishes loading.
   if (Date.now() - (await paletteItem.getValue()) < 4000) setPaletteOpen(true);
@@ -145,6 +148,7 @@ export async function init(): Promise<() => void> {
       setTabSpaceMap(next);
       scheduleTabs();
     }),
+    boundTabsItem.watch((next) => setBoundTabs(next)),
   ];
 
   return () => {
@@ -225,12 +229,13 @@ export const addNestedFolder = (parentId: string) => {
 
 export const duplicateNodeById = (id: string) => apply(duplicateNode(snapshot(), id));
 
-/** Drop of an open tab onto the tree: save it as a link at that position. */
-export function saveTabAt(url: string, title: string, targetId: string, zone: Zone) {
+/** Drop of an open tab onto the tree: save it as a link at that position (using its current URL as default). */
+export function saveTabAt(url: string, title: string, targetId: string, zone: Zone, tabId?: number) {
   if (!isHttpUrl(url)) return;
   const id = newId();
   const node: TreeNode = { id, parentId: null, type: 'link', title: clip(title || url, MAX_TITLE), url };
   apply(stamp(moveNode([...snapshot(), node], id, targetId, zone), id));
+  if (tabId != null) void bindTab(tabId, id);
 }
 
 export async function copyAllLinks(id: string) {
@@ -254,13 +259,14 @@ function savePins(next: Pin[]) {
   void pinsItem.setValue(all);
 }
 
-export function addPin(url: string, title: string, beforeId?: string) {
+export function addPin(url: string, title: string, beforeId?: string, tabId?: number) {
   if (!isHttpUrl(url)) return;
   const list = pins();
   if (list.length >= MAX_PINS || list.some((p) => normalizeUrl(p.url) === normalizeUrl(url))) return;
   const pin: Pin = { id: newId(), url, title: clip(title || url, MAX_TITLE), spaceId: activeSpace().id };
   const at = beforeId ? list.findIndex((p) => p.id === beforeId) : -1;
   savePins(at < 0 ? [...list, pin] : [...list.slice(0, at), pin, ...list.slice(at)]);
+  if (tabId != null) void bindTab(tabId, pin.id);
 }
 
 export const removePin = (id: string) => savePins(pins().filter((p) => p.id !== id));
@@ -338,6 +344,99 @@ export function deleteSpace(id: string) {
   void pinsItem.setValue(keptPins);
   if (activeSpaceId() === id) switchSpace(rest[0]!.id);
 }
+
+async function bindTab(tabId: number, targetId: string) {
+  const next = await updateBoundTabs((map) => {
+    map[String(tabId)] = targetId;
+  });
+  setBoundTabs(next);
+}
+
+/** Opens/focuses a saved shortcut (Tree link or Favorite). Always reopens at its default saved URL when closed. */
+async function openSavedTarget(targetId: string, defaultUrl: string, bound: OpenTab | undefined) {
+  if (bound) {
+    await activateTab(bound.id);
+    return;
+  }
+  if (!isHttpUrl(defaultUrl)) return;
+  const created = await browser.tabs.create({ url: defaultUrl });
+  if (created.id != null) await bindTab(created.id, targetId);
+}
+
+export const openTreeLink = (node: TreeNode) =>
+  node.url ? openSavedTarget(node.id, node.url, openTabForNode(node.id)) : Promise.resolve();
+
+export const openFavoritePin = (pin: Pin) => openSavedTarget(pin.id, pin.url, openTabForPin(pin.id));
+
+/** Maps open unpinned, ungrouped tabs in the active space to matching Favorites or saved Tree links (Arc behavior). */
+const tabClaims = createMemo(() => {
+  const byPinId = new Map<string, OpenTab>();
+  const byNodeId = new Map<string, OpenTab>();
+  const claimedTabIds = new Set<number>();
+  const candidates = tabs().filter((t) => t.groupId < 0);
+  if (!candidates.length) return { byPinId, byNodeId, claimedTabIds };
+
+  const bindings = boundTabs();
+  const activePins = pins();
+  const byId = new Map(store.nodes.map((n) => [n.id, n]));
+  const rootOf = (node: TreeNode): TreeNode => {
+    let cur = node;
+    for (let g = 0; cur.parentId && g <= store.nodes.length; g++) {
+      const parent = byId.get(cur.parentId);
+      if (!parent) break;
+      cur = parent;
+    }
+    return cur;
+  };
+  const activeLinks = store.nodes.filter((n) => n.type === 'link' && !!n.url && inSpace(rootOf(n)));
+
+  // 1. Explicit tab bindings stay attached even after navigating away from the default URL.
+  for (const t of candidates) {
+    const targetId = bindings[String(t.id)];
+    if (!targetId) continue;
+    if (activePins.some((p) => p.id === targetId) && !byPinId.has(targetId)) {
+      byPinId.set(targetId, t);
+      claimedTabIds.add(t.id);
+    } else if (activeLinks.some((n) => n.id === targetId) && !byNodeId.has(targetId)) {
+      byNodeId.set(targetId, t);
+      claimedTabIds.add(t.id);
+    }
+  }
+
+  // 2. Fallback URL match (e.g. tabs restored across browser restart or opened externally at the default URL).
+  const claimByUrl = (url: string): OpenTab | undefined => {
+    const target = normalizeUrl(url);
+    const hit = candidates.find((t) => !claimedTabIds.has(t.id) && normalizeUrl(t.url) === target);
+    if (hit) claimedTabIds.add(hit.id);
+    return hit;
+  };
+
+  for (const pin of activePins) {
+    if (byPinId.has(pin.id)) continue;
+    const tab = claimByUrl(pin.url);
+    if (tab) byPinId.set(pin.id, tab);
+  }
+
+  for (const node of activeLinks) {
+    if (byNodeId.has(node.id)) continue;
+    const tab = claimByUrl(node.url!);
+    if (tab) byNodeId.set(node.id, tab);
+  }
+
+  return { byPinId, byNodeId, claimedTabIds };
+});
+
+export const openTabForNode = (nodeId: string) => tabClaims().byNodeId.get(nodeId);
+export const openTabForPin = (pinId: string) => tabClaims().byPinId.get(pinId);
+
+/** Open tabs below "New Tab" (excludes tabs already bound to a Favorite or saved Tree shortcut). */
+export const looseTabs = createMemo(() => {
+  const claimed = tabClaims().claimedTabIds;
+  return tabs().filter((t) => !claimed.has(t.id));
+});
+
+export const clearable = () => clearableFrom(looseTabs());
+export const clearTabs = () => clearTabsFrom(looseTabs());
 
 /** Everything the quick search can jump to: open tabs (any space), favorites and saved links. */
 export const paletteItems = (): SearchItem[] => [
