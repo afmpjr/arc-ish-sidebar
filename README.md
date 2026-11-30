@@ -1,25 +1,37 @@
 # Arc-ish Sidebar
 
-Chrome side panel (MV3), modeled on the Arc sidebar: favorites (Chrome's pinned tabs plus your own),
+Chromium side panel extension (MV3), modeled on the Arc sidebar: favorites (pinned tabs plus your own),
 folders and subfolders, open tabs with Chrome tab groups, spaces (each with its own folders, favorites
 and tabs), unread counters read from tab titles, a quick-search palette, downloads, and GitHub
 "live folders" (a search query that becomes a folder of PRs with a count badge).
 
 Stack: WXT, Solid, TypeScript strict, pragmatic-drag-and-drop.
 
-## Run
+Works on Chromium-based browsers (Chrome 114+, Edge, Brave, Vivaldi, etc.) on Linux, macOS and Windows.
 
-    pnpm install
-    pnpm build            # or: pnpm dev
-    # chrome://extensions -> Developer mode -> Load unpacked -> dist/chrome-mv3
+## Install (prebuilt release)
 
-Click the toolbar icon (or Ctrl/Cmd+S) to show or hide the panel. The first install opens the extension's
-Settings page, also reachable from the gear in the panel. Sections: About (version, ID, changelog), How to use,
-Keyboard shortcuts, Panel position, GitHub, Backup (JSON export/import). The panel side (left, like Arc) is a
-Chrome setting: Settings > Appearance > Side panel position.
+1. Download the `.zip` archive from the [latest GitHub Release](https://github.com/afmpjr/arc-ish-sidebar/releases/latest) and extract it.
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. Click **Load unpacked** and select the extracted folder (the one containing `manifest.json`).
 
-Version: `version` in `package.json` becomes the manifest version; add a matching entry to `lib/changelog.ts`.
-To publish: `pnpm zip` builds the Chrome Web Store package in `dist/`.
+## Build from source
+
+Requires Node.js + `pnpm` (or `make`):
+
+```sh
+pnpm install
+pnpm build            # or: make build (dev HMR: pnpm dev)
+```
+
+Then open `chrome://extensions` -> **Developer mode** -> **Load unpacked** -> select `dist/chrome-mv3`.
+
+Click the toolbar icon (or `Ctrl/Cmd+S`) to show or hide the panel. First install opens the extension's
+Settings page, also reachable from the gear in the panel (`About`, `How to use`, `Keyboard shortcuts`,
+`Panel position`, `GitHub`, `Backup`). To put the panel on the left like Arc: Chrome **Settings > Appearance > Side panel position > Left**.
+
+Version: `version` in `package.json` becomes the manifest version; keep `lib/changelog.ts` in sync.
+To package a distributable zip: `pnpm zip` (outputs to `dist/`).
 
 ## Behavior notes
 
@@ -42,8 +54,8 @@ To publish: `pnpm zip` builds the Chrome Web Store package in `dist/`.
   loose open tabs of the space (not the active one, not groups); the Archive button in the bottom bar reopens them.
 - Settings > Keyboard shortcuts lists the current keys, links to Chrome's shortcut page (the only place keys are
   edited) and explains the rules; the list refreshes when you come back to the tab.
-- Not possible for an extension: Share/AirDrop, Split View, browser profiles, dragging from Chrome's native tab strip into the panel, and hiding Chrome's
-  panel header.
+- Keyboard & accessibility: full keyboard navigation (`Tab`, `Enter`/`Space`, `ArrowLeft`/`ArrowRight` on folders, `ArrowUp`/`ArrowDown` in menus/palette, `Shift+F10`/`ContextMenu` for item actions, `Esc` to close dialogs/menus with focus restoration) and WCAG AA contrast.
+- Not possible for an extension: Share/AirDrop, Split View, browser profiles, dragging from Chrome's native tab strip into the panel, and hiding Chrome's panel header.
 
 ## GitHub (no token)
 
@@ -59,19 +71,16 @@ changes it, the live folder shows an error instead of wrong data. Signed out ->
   (the session cannot be used for any other github.com page). Cookies are sent by the
   browser; the extension never reads them.
 - No content scripts, no web_accessible_resources, no remote code, no message listeners (nothing can talk to it).
-- Tabs of private windows are never written to storage (space layout, Archive), in case the extension is allowed
-  in incognito. Stored data (saved links, favorites, page urls per space, archive) stays in the browser profile,
-  unencrypted; the JSON export contains your saved urls.
+- Tabs of private windows are never written to storage (`urlSpaces`, `session:tabSpaces`, `archive`) or counted in the toolbar badge, in case the extension is allowed in incognito. Stored data (saved links, favorites, page urls per space, archive) stays in the browser profile, unencrypted; the JSON export contains your saved urls.
 - Strict extension-page CSP (production build).
-- Imported JSON and GitHub responses are validated (http(s) URLs only; PR URLs are
-  rebuilt from validated owner/name/positive integer number). Archived urls are re-checked before reopening.
+- Imported JSON and GitHub responses are validated (`http(s)` URLs only, safe IDs rejecting prototype keys, cycle/depth checks; PR URLs are rebuilt from validated `owner`/`name`/positive integer number). Archived urls are re-checked before reopening.
 
 ## Checks
 
-    pnpm compile
-    pnpm check:tree
-    pnpm check:github
-    make e2e              # throwaway Chromium profile (needs internet; a few steps are flaky on slow loads)
+```sh
+pnpm check            # tsc --noEmit + check:tree + check:github (or: make check)
+pnpm e2e              # cross-OS Playwright Chromium smoke test (or: make e2e; supports CHROMIUM_PATH / PLAYWRIGHT_BROWSERS_PATH)
+```
 
 Helpers: `node scripts/probe-commands.mjs` (which shortcuts Chromium assigned), `node scripts/probe-install.mjs`
-(tabs opened on first install), `node scripts/shot-options.mjs <section> <png>` (settings screenshot).
+(tabs opened on first install), `node scripts/shot-options.mjs <section> <png>` (settings screenshot in `dist/options.png`).
