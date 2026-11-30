@@ -65,12 +65,13 @@ export function BottomBar() {
                 class="space-input"
                 value={sp.name}
                 maxLength={40}
-                ref={(el) => setTimeout(() => (el.focus(), el.select()), 0)}
+                ref={(el) => queueMicrotask(() => (el.focus(), el.select()))}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur();
                   if (e.key === 'Escape') setRenamingSpace(null);
                 }}
                 onBlur={(e) => {
+                  if (!document.hasFocus() && !e.relatedTarget) return;
                   if (renamingSpace() === sp.id) renameSpace(sp.id, e.currentTarget.value);
                   setRenamingSpace(null);
                 }}
@@ -96,17 +97,17 @@ export function BottomBar() {
       </button>
 
       <Show when={add()}>
-        <div class="menu up" role="menu" aria-label="Create new item" onClick={(e) => e.stopPropagation()}>
-          <button role="menuitem" disabled={!currentHttpUrl()} title={currentHttpUrl() ? '' : 'Only web pages can be saved'} onClick={pick(() => void addCurrentTab())}>
+        <div class="menu up" role="region" aria-label="Create new item" onClick={(e) => e.stopPropagation()}>
+          <button disabled={!currentHttpUrl()} title={currentHttpUrl() ? '' : 'Only web pages can be saved'} onClick={pick(() => void addCurrentTab())}>
             <Icon name="star" /> Add current tab
           </button>
-          <button role="menuitem" onClick={pick(addFolder)}>
+          <button onClick={pick(addFolder)}>
             <Icon name="folder" /> New folder
           </button>
-          <button role="menuitem" onClick={pick(addLive)}>
+          <button onClick={pick(addLive)}>
             <Icon name="pr" /> New live folder (GitHub)
           </button>
-          <button role="menuitem" onClick={pick(addSpace)} disabled={spaces().length >= 12}>
+          <button onClick={pick(addSpace)} disabled={spaces().length >= 12}>
             <Icon name="plus" /> New space
           </button>
         </div>

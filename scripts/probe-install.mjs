@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const ext = path.resolve('.output/chrome-mv3');
+const ext = path.resolve('dist/chrome-mv3');
 function cachedChromium() {
   if (existsSync(chromium.executablePath())) return undefined;
   const cache = path.join(homedir(), 'Library/Caches/ms-playwright');

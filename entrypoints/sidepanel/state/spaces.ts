@@ -1,10 +1,13 @@
 import { createMemo, createSignal } from 'solid-js';
+import { createStore, reconcile } from 'solid-js/store';
 import { activeSpaceItem, spacesItem } from '@/lib/storage';
 import { cleanIcon, newId } from '@/lib/tree';
 import { DEFAULT_SPACES, MAX_SPACES, SPACE_COLORS, type Space } from '@/lib/types';
 import { clip, setCtx, setEditing, setRenamingSpace, type CtxItem } from './ui';
 
-export const [spaces, setSpaces] = createSignal<Space[]>(DEFAULT_SPACES);
+const [spaceStore, setSpaceStore] = createStore<{ list: Space[] }>({ list: DEFAULT_SPACES });
+export const spaces = () => spaceStore.list;
+export const setSpaces = (next: Space[]) => setSpaceStore('list', reconcile(next, { key: 'id' }));
 export const [activeSpaceId, setActiveSpaceId] = createSignal('home');
 
 /** The space the user is looking at (falls back to the first if the saved id vanished). */

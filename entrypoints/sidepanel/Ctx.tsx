@@ -19,7 +19,7 @@ export function CtxMenu() {
       }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        const items = [...el.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')];
+        const items = [...el.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
         if (!items.length) return;
         const idx = items.indexOf(document.activeElement as HTMLButtonElement);
         const next = e.key === 'ArrowDown' ? (idx + 1) % items.length : (idx - 1 + items.length) % items.length;
@@ -52,14 +52,14 @@ export function CtxMenu() {
       if (c) prevFocus = document.activeElement as HTMLElement | null;
       queueMicrotask(() => {
         fit();
-        if (c && el) el.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+        if (c && el) el.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
       });
     }),
   );
 
   return (
     <Show when={ctx()}>
-      <div ref={el} class="menu" role="menu" onClick={(e) => e.stopPropagation()}>
+      <div ref={el} class="menu" role="region" aria-label="Actions" onClick={(e) => e.stopPropagation()}>
         <Items items={ctx()!.items} onGrow={() => queueMicrotask(fit)} />
       </div>
     </Show>
@@ -76,7 +76,6 @@ function Items(props: { items: CtxItem[]; onGrow: () => void }) {
         return (
           <>
             <button
-              role="menuitem"
               aria-expanded={item.submenu ? open() === i() : undefined}
               classList={{ danger: item.danger, open: open() === i() }}
               disabled={item.disabled}

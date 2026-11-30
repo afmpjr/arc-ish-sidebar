@@ -6,6 +6,7 @@ const csp =
   "img-src 'self' data:; connect-src https://github.com";
 
 export default defineConfig({
+  outDir: 'dist',
   modules: ['@wxt-dev/module-solid'],
   manifest: ({ command }) => ({
     name: 'Arc-ish Sidebar',

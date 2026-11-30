@@ -6,18 +6,32 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
 
-const ext = path.resolve('.output/chrome-mv3');
-const shots = path.resolve(process.env.SHOT_DIR ?? '.output/e2e');
+const ext = path.resolve('dist/chrome-mv3');
+const shots = path.resolve(process.env.SHOT_DIR ?? 'dist/e2e');
 mkdirSync(shots, { recursive: true });
 const profile = mkdtempSync(path.join(tmpdir(), 'arc-ish-e2e-'));
 
-// Playwright may want a Chromium revision that is not downloaded; fall back to the newest cached one.
+// Playwright may want a Chromium revision that is not downloaded; fall back to the newest cached one across OSes.
 function cachedChromium() {
   if (existsSync(chromium.executablePath())) return undefined;
-  const cache = path.join(homedir(), 'Library/Caches/ms-playwright');
+  const cache =
+    process.env.PLAYWRIGHT_BROWSERS_PATH ||
+    (process.platform === 'darwin'
+      ? path.join(homedir(), 'Library/Caches/ms-playwright')
+      : process.platform === 'win32'
+        ? path.join(process.env.LOCALAPPDATA ?? path.join(homedir(), 'AppData/Local'), 'ms-playwright')
+        : path.join(homedir(), '.cache/ms-playwright'));
+  if (!existsSync(cache)) return undefined;
   const rev = readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort().pop();
-  const bin = rev && path.join(cache, rev, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
-  return bin && existsSync(bin) ? bin : undefined;
+  if (!rev) return undefined;
+  const rel =
+    process.platform === 'darwin'
+      ? 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'
+      : process.platform === 'win32'
+        ? 'chrome-win64/chrome.exe'
+        : 'chrome-linux64/chrome';
+  const bin = path.join(cache, rev, rel);
+  return existsSync(bin) ? bin : undefined;
 }
 
 const ctx = await chromium.launchPersistentContext(profile, {
@@ -216,23 +230,38 @@ try {
       await chrome.tabs.update(b.id, { pinned: true });
       return { a: a.id, b: b.id };
     });
-    await page.waitForFunction(() => document.querySelectorAll('.pins .tile').length >= 2, null, { timeout: 8000 });
-    const first = await order();
-    await page.evaluate(({ a, b }) => chrome.tabs.move(b, { index: 0 }), ids);
-    await page.waitForFunction((was) => {
-      const now = [...document.querySelectorAll('.pins .tile img.favicon')].map(
-        (i) => decodeURIComponent(i.src).match(/pageUrl=https?:\/\/([^/&]+)/)?.[1],
+    try {
+      await page.waitForFunction(() => document.querySelectorAll('.pins .tile').length >= 2, null, { timeout: 8000 });
+      await page.waitForFunction(
+        () => {
+          const srcs = [...document.querySelectorAll('.pins .tile img.favicon')].map((i) => decodeURIComponent(i.src));
+          return srcs.some((s) => s.includes('example.com')) && srcs.some((s) => s.includes('example.org'));
+        },
+        null,
+        { timeout: 10000 },
       );
-      return now.join() !== was;
-    }, first.join(), { timeout: 8000 });
-    const moved = await order();
-    assert.equal(moved[0], 'example.org');
-    assert.equal(moved[1], 'example.com');
-    await page.evaluate(async ({ a, b }) => {
-      await chrome.tabs.remove(b);
-      await chrome.tabs.update(a, { pinned: false });
-    }, ids);
-    await page.locator('.pins .tile').first().waitFor({ state: 'detached', timeout: 8000 });
+      const first = await order();
+      await page.evaluate(({ b }) => chrome.tabs.move(b, { index: 0 }), ids);
+      await page.waitForFunction(
+        (was) => {
+          const now = [...document.querySelectorAll('.pins .tile img.favicon')].map(
+            (i) => decodeURIComponent(i.src).match(/pageUrl=https?:\/\/([^/&]+)/)?.[1],
+          );
+          return now.every(Boolean) && now.join() !== was;
+        },
+        first.join(),
+        { timeout: 8000 },
+      );
+      const moved = await order();
+      assert.equal(moved[0], 'example.org');
+      assert.equal(moved[1], 'example.com');
+    } finally {
+      await page.evaluate(async ({ a, b }) => {
+        await chrome.tabs.remove(b).catch(() => {});
+        await chrome.tabs.update(a, { pinned: false }).catch(() => {});
+      }, ids);
+      await page.locator('.pins .tile').first().waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
+    }
   });
 
   await step('right-click opens our own menu on tab rows and favorite tiles', async () => {

@@ -11,7 +11,7 @@ Stack: WXT, Solid, TypeScript strict, pragmatic-drag-and-drop.
 
     pnpm install
     pnpm build            # or: pnpm dev
-    # chrome://extensions -> Developer mode -> Load unpacked -> .output/chrome-mv3
+    # chrome://extensions -> Developer mode -> Load unpacked -> dist/chrome-mv3
 
 Click the toolbar icon (or Ctrl/Cmd+S) to show or hide the panel. The first install opens the extension's
 Settings page, also reachable from the gear in the panel. Sections: About (version, ID, changelog), How to use,
@@ -19,7 +19,7 @@ Keyboard shortcuts, Panel position, GitHub, Backup (JSON export/import). The pan
 Chrome setting: Settings > Appearance > Side panel position.
 
 Version: `version` in `package.json` becomes the manifest version; add a matching entry to `lib/changelog.ts`.
-To publish: `pnpm zip` builds the Chrome Web Store package in `.output/`.
+To publish: `pnpm zip` builds the Chrome Web Store package in `dist/`.
 
 ## Behavior notes
 

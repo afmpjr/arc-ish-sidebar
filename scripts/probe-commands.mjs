@@ -12,7 +12,7 @@ function cachedChromium() {
   return rev && path.join(cache, rev, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing');
 }
 
-const ext = path.resolve('.output/chrome-mv3');
+const ext = path.resolve('dist/chrome-mv3');
 const ctx = await chromium.launchPersistentContext(mkdtempSync(path.join(tmpdir(), 'arc-ish-probe-')), {
   channel: 'chromium',
   executablePath: process.env.CHROMIUM_PATH ?? cachedChromium(),

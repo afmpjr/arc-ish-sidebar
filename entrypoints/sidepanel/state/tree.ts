@@ -26,9 +26,9 @@ const apply = (nodes: TreeNode[], fromStorage = false) => {
 
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
 export function schedulePersist() {
+  clearTimeout(persistTimer);
   const json = JSON.stringify(store.nodes);
   if (json === lastPersistedJson) return;
-  clearTimeout(persistTimer);
   persistTimer = setTimeout(() => {
     lastPersistedJson = json;
     void treeItem.setValue(JSON.parse(json) as TreeNode[]);
@@ -128,12 +128,17 @@ export async function init(): Promise<() => void> {
   const offs = [
     treeItem.watch((next) => {
       const nextJson = JSON.stringify(next);
+      // Ignore our own write echoing back from storage, which can arrive mid-debounce after a newer local edit.
+      if (nextJson === lastPersistedJson) return;
       if (nextJson !== JSON.stringify(snapshot())) apply(next, true);
     }),
     liveItem.watch((next) => setLive(next)),
     pinsItem.watch((next) => setAllPins(next)),
     archiveItem.watch((next) => setArchived(next)),
-    spacesItem.watch((next) => setSpaces(next)),
+    spacesItem.watch((next) => {
+      // Avoid replacing object references on echo so inline <input> inside <For> doesn't unmount and blur.
+      if (JSON.stringify(next) !== JSON.stringify(spaces())) setSpaces(next);
+    }),
     activeSpaceItem.watch((next) => setActiveSpaceId(next)),
     paletteItem.watch(() => setPaletteOpen(true)),
     tabSpacesItem.watch((next) => {

@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := build
-OUT := $(CURDIR)/.output/chrome-mv3
+OUT := $(CURDIR)/dist/chrome-mv3
 
 node_modules: package.json pnpm-lock.yaml
 	pnpm install
@@ -25,7 +25,7 @@ check: node_modules
 	pnpm check:github
 
 clean:
-	rm -rf .output .wxt
+	rm -rf dist .output .wxt
 
 .PHONY: e2e
 ## Smoke test in a throwaway Chromium profile (builds first)
