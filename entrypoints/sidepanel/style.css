@@ -120,13 +120,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .tile[data-side='before']::before { left: -4px; }
 .tile[data-side='after']::after { right: -4px; }
-.tile-x {
-  display: none; position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; padding: 0;
+.tile-x, .tile-close {
+  display: none; position: absolute; top: 2px; width: 20px; height: 20px; padding: 0;
   align-items: center; justify-content: center; background: var(--bg); border: 1px solid var(--border);
   border-radius: 50%; color: var(--muted);
 }
-.tile-x .icon { width: 10px; height: 10px; }
-.tile:hover .tile-x, .tile:focus-within .tile-x { display: inline-flex; }
+.tile-x { right: 2px; }
+.tile-close { left: 2px; }
+.tile-x .icon, .tile-close .icon { width: 10px; height: 10px; }
+.tile:hover .tile-x, .tile:focus-within .tile-x,
+.tile.open:hover .tile-close, .tile.open:focus-within .tile-close, .tile.open.active .tile-close { display: inline-flex; }
 
 .tile-count {
   position: absolute; bottom: -4px; right: -4px; min-width: 18px; padding: 0 5px; text-align: center;

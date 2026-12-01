@@ -35,24 +35,11 @@ To package a distributable zip: `pnpm zip` (outputs to `dist/`).
 
 ## Behavior notes
 
-- Favorites follow the order of Chrome's pinned tabs. A saved favorite takes the slot of the pinned tab of the
-  same site; favorites without an open pinned tab come last.
-- Pinned tabs are global (every space). Other tabs belong to the space active when they were opened, and keep it
-  across browser restarts: the layout is saved by page url (`local:urlSpaces`) and handed back about 1.5 s after
-  the worker starts with no session data. Tabs with the same url get their spaces back in strip order.
-- The toolbar badge sums unread counters from every tab title plus open GitHub PRs.
-- Shortcuts (rebind at chrome://extensions/shortcuts): Ctrl/Cmd+S shows or hides the panel (Chrome's "Activate the
-  extension"; it takes over "Save page"; Chrome applies suggested keys only on first install, so on an existing
-  install set it by hand), Alt+Shift+Right/Left switch space, Alt+Shift+K opens quick search. "Move tab to next
-  space" has no default key (Chrome allows 4); assign one there. Ctrl/Cmd+K or / does the same as quick search
-  inside the panel only: a bare "/" or Ctrl/Cmd+K on web pages would need a content script, which this extension avoids.
-- Right-click menus are the extension's own (the browser's image menu is suppressed); tree rows, favorites,
-  tabs, tab groups and spaces each have one.
-- Arc-style menus: Rename, Change icon (emoji), Duplicate, New nested folder, Turn folder into space, Move to,
-  Edit pinned page (replace URL with current / edit), Mute, Archive tab / tabs below. Submenus expand inline.
-- Saved links in folders and Favorites act like Arc pinned tabs: opening one binds the Chrome tab to that shortcut (without duplicating it below `New Tab`), keeps it bound even if you navigate in-place, and closing the tab (with `Ctrl/Cmd+W`, middle-click, `-` button, or context menu `Close tab`) closes only the Chrome tab while keeping the shortcut. Reopening always loads the saved default URL. Only loose tabs below `New Tab` are closed/archived by `Close` or `Clear`.
-- Open tabs below `New Tab`: click to switch, middle-click or `x` to close, drag onto a folder or Favorites to save/pin. Chrome tab groups appear as colored labels: click to collapse, drop a tab on a label to add it to the group. The collapsed "Pinned" label lists Chrome-pinned tabs. `Clear` (next to `New Tab`) archives only the loose tabs below `New Tab`; `Archive` in the bottom bar reopens them.
+- Favorites: top 4-column tiles per space (shortcuts that persist without keeping real Chrome tabs open). Drag an open tab or saved link onto Favorites to move it there, drag tiles to reorder, or right-click Favorites to add the active tab. Closing an open favorite's tab (`-`, middle-click, `Close tab`, or `Ctrl/Cmd+W`) closes only the browser tab and keeps the favorite.
+- Saved links in folders and Favorites act like Arc pinned tabs: opening one binds the Chrome tab to that shortcut (without duplicating it below `New Tab`), keeps it bound even if you navigate in-place, and closing the tab closes only the Chrome tab while keeping the shortcut. Reopening always loads the saved default URL. Moving a link between Favorites and folders moves the shortcut without duplicating it.
+- Open tabs below `New Tab`: click to switch, middle-click or `x` to close, drag onto a folder/space or Favorites to save/favorite. Chrome tab groups appear as colored labels: click to collapse, drop a tab on a label to add it to the group. Any tabs pinned natively in Chrome's own tab strip remain separate in the collapsed "Pinned" group. `Clear` (next to `New Tab`) archives only the loose tabs below `New Tab`; `Archive` in the bottom bar reopens them.
 - The space title row has a `...` menu (rename, icon, theme color, delete).
+- Toolbar badge & shortcuts: the toolbar badge sums unread counters from tab titles plus open GitHub PRs. Shortcuts (`Ctrl/Cmd+S` toggle, `Alt+Shift+Right/Left` switch space, `Alt+Shift+K` quick search, `Ctrl/Cmd+K` or `/` inside the panel) can be customized at `chrome://extensions/shortcuts`.
 - Settings > Keyboard shortcuts lists the current keys, links to Chrome's shortcut page (the only place keys are
   edited) and explains the rules; the list refreshes when you come back to the tab.
 - Keyboard & accessibility: full keyboard navigation (`Tab`, `Enter`/`Space`, `ArrowLeft`/`ArrowRight` on folders, `ArrowUp`/`ArrowDown` in menus/palette, `Shift+F10`/`ContextMenu` for item actions, `Esc` to close dialogs/menus with focus restoration) and WCAG AA contrast.

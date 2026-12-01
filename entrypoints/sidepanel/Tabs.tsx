@@ -23,7 +23,6 @@ import {
   moveToSpaceItems,
   newTab,
   openCtx,
-  pinTab,
   pinnedTabs,
   toggleGroup,
   ungroupGroup,
@@ -170,7 +169,6 @@ function TabRow(props: { tab: OpenTab }) {
     openCtx(e, [
       { label: 'Copy link', run: () => copyText(t.url) },
       ...(isHttpUrl(t.url) ? [{ label: 'Add to favorites', run: () => addPin(t.url, t.title, undefined, t.id) }] : []),
-      { label: t.pinned ? 'Unpin tab' : 'Pin tab', run: () => pinTab(t.id, !t.pinned) },
       { label: t.muted ? 'Unmute tab' : 'Mute tab', run: () => toggleMute(t.id, !t.muted) },
       { label: 'Duplicate', run: () => duplicateTab(t.id) },
       ...(t.groupId >= 0 ? [{ label: 'Remove from group', run: () => ungroupTab(t.id) }] : []),

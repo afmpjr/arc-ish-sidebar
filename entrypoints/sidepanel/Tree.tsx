@@ -114,14 +114,14 @@ function Row(props: { node: TreeNode; depth: number }) {
       draggable({
         element: el,
         canDrag: () => editing() !== props.node.id,
-        getInitialData: () => ({ id: props.node.id }),
+        getInitialData: () => ({ id: props.node.id, nodeType: props.node.type }),
       }),
       dropTargetForElements({
         element: el,
         canDrop: ({ source }) => {
           const id = source.data.id;
           if (typeof id === 'string') return !isDescendant(unwrap(store.nodes), props.node.id, id);
-          return typeof source.data.tabUrl === 'string'; // an open tab being saved
+          return typeof source.data.tabUrl === 'string' || typeof source.data.pinId === 'string';
         },
         getData: ({ input, element }) => ({
           id: props.node.id,

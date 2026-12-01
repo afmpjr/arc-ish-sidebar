@@ -209,13 +209,13 @@ try {
     await tabRow('Example Domain').waitFor({ timeout: 5000 });
   });
 
-  await step('pinned Chrome tabs become favorite tiles, with a collapsed group in the list', async () => {
+  await step('Chrome-pinned tabs stay in collapsed Pinned group without hijacking Favorites', async () => {
     await page.evaluate(async () => {
       const [t] = await chrome.tabs.query({ title: 'Example Domain' });
       await chrome.tabs.update(t.id, { pinned: true });
     });
-    await page.locator('.pins .tile[title="Example Domain"]').waitFor({ timeout: 5000 });
-    await tabRow('Example Domain').waitFor({ state: 'detached', timeout: 5000 }); // gone from the list
+    assert.equal(await page.locator('.pins .tile').count(), 0);
+    await tabRow('Example Domain').waitFor({ state: 'detached', timeout: 5000 }); // gone from the loose list
     await page.locator('.group-head', { hasText: 'Pinned' }).click(); // collapsed group lists it
     await page.locator('.tab-row.pinned', { hasText: 'Example Domain' }).waitFor({ timeout: 5000 });
     await page.locator('.group-head', { hasText: 'Pinned' }).click();
@@ -223,77 +223,52 @@ try {
       const [t] = await chrome.tabs.query({ title: 'Example Domain' });
       await chrome.tabs.update(t.id, { pinned: false });
     });
-    await page.locator('.pins .tile[title="Example Domain"]').waitFor({ state: 'detached', timeout: 5000 });
     await tabRow('Example Domain').waitFor({ timeout: 5000 });
   });
 
-  await step('favorite tiles follow the native pinned tab order, also after a move', async () => {
-    const order = () =>
-      page.locator('.pins .tile img.favicon').evaluateAll((imgs) =>
-        imgs.map((i) => decodeURIComponent(i.src).match(/pageUrl=https?:\/\/([^/&]+)/)?.[1]),
-      );
-    const ids = await page.evaluate(async () => {
-      const [a] = await chrome.tabs.query({ title: 'Example Domain' });
-      const b = await chrome.tabs.create({ url: 'https://example.org/', active: false });
-      await chrome.tabs.update(a.id, { pinned: true });
-      await chrome.tabs.update(b.id, { pinned: true });
-      return { a: a.id, b: b.id };
-    });
-    try {
-      await page.waitForFunction(() => document.querySelectorAll('.pins .tile').length >= 2, null, { timeout: 8000 });
-      await page.waitForFunction(
-        () => {
-          const srcs = [...document.querySelectorAll('.pins .tile img.favicon')].map((i) => decodeURIComponent(i.src));
-          return srcs.some((s) => s.includes('example.com')) && srcs.some((s) => s.includes('example.org'));
-        },
-        null,
-        { timeout: 10000 },
-      );
-      const first = await order();
-      await page.evaluate(({ b }) => chrome.tabs.move(b, { index: 0 }), ids);
-      await page.waitForFunction(
-        (was) => {
-          const now = [...document.querySelectorAll('.pins .tile img.favicon')].map(
-            (i) => decodeURIComponent(i.src).match(/pageUrl=https?:\/\/([^/&]+)/)?.[1],
-          );
-          return now.every(Boolean) && now.join() !== was;
-        },
-        first.join(),
-        { timeout: 8000 },
-      );
-      const moved = await order();
-      assert.equal(moved[0], 'example.org');
-      assert.equal(moved[1], 'example.com');
-      // Dragging a Chrome-pinned TabTile onto the left side of another TabTile inside Favorites reorders them.
-      await page.locator('.pins .tile').nth(1).dragTo(page.locator('.pins .tile').nth(0), { targetPosition: { x: 6, y: 20 } });
-      await page.waitForFunction(
-        () => {
-          const now = [...document.querySelectorAll('.pins .tile img.favicon')].map(
-            (i) => decodeURIComponent(i.src).match(/pageUrl=https?:\/\/([^/&]+)/)?.[1],
-          );
-          return now[0] === 'example.com' && now[1] === 'example.org';
-        },
-        null,
-        { timeout: 8000 },
-      );
-    } finally {
-      await page.evaluate(async ({ a, b }) => {
-        await chrome.tabs.remove(b).catch(() => {});
-        await chrome.tabs.update(a, { pinned: false }).catch(() => {});
-      }, ids);
-      await page.locator('.pins .tile').first().waitFor({ state: 'detached', timeout: 8000 }).catch(() => {});
-    }
+  await step('favorites persist without open tabs, reorder on drag, and close tab keeps favorite', async () => {
+    await sw.evaluate(() =>
+      chrome.storage.local.set({
+        pins: [
+          { id: 'p1', title: 'One', url: 'https://example.com/?fav=1', spaceId: 'home' },
+          { id: 'p2', title: 'Two', url: 'https://example.org/?fav=2', spaceId: 'home' },
+        ],
+      }),
+    );
+    await page.waitForFunction(() => document.querySelectorAll('.pins .tile').length === 2, null, { timeout: 5000 });
+    // Drag second favorite before first favorite: works with zero open Chrome tabs.
+    await page.locator('.pins .tile').nth(1).dragTo(page.locator('.pins .tile').nth(0), { targetPosition: { x: 6, y: 20 } });
+    await settle();
+    const reordered = (await storage('pins')).pins.map((p) => p.id);
+    assert.deepEqual(reordered, ['p2', 'p1']);
+
+    // Open favorite, close its real Chrome tab via '-', and verify the favorite shortcut remains.
+    const before = ctx.pages().length;
+    await page.locator('.pins .tile[title="One"]').click();
+    await page.waitForTimeout(1200);
+    assert.equal(ctx.pages().length, before + 1);
+    await page.bringToFront();
+    await page.locator('.pins .tile[title="One"]').hover();
+    await page.locator('.pins .tile[title="One"] .tile-close').click();
+    await page.waitForTimeout(500);
+    assert.equal(ctx.pages().length, before);
+    await page.locator('.pins .tile[title="One"]').waitFor({ timeout: 5000 });
+
+    await sw.evaluate(() => chrome.storage.local.set({ pins: [] }));
+    await page.locator('.pins .tile').first().waitFor({ state: 'detached', timeout: 5000 });
   });
 
   await step('right-click opens our own menu on tab rows and favorite tiles', async () => {
     await tabRow('Example Domain').click({ button: 'right' });
     await page.locator('.menu').getByRole('button', { name: 'Copy link' }).waitFor({ timeout: 5000 });
-    await page.locator('.menu').getByRole('button', { name: 'Pin tab' }).click();
+    await page.locator('.menu').getByRole('button', { name: 'Add to favorites' }).click();
     const tile = page.locator('.pins .tile[title="Example Domain"]');
     await tile.waitFor({ timeout: 5000 });
     await tile.click({ button: 'right' });
     await page.locator('.menu').getByRole('button', { name: 'Open' }).waitFor({ timeout: 5000 });
-    await page.locator('.menu').getByRole('button', { name: 'Unpin tab' }).click();
+    await page.locator('.menu').getByRole('button', { name: 'Edit pinned page' }).click();
+    await page.getByRole('button', { name: 'Replace pinned URL with current' }).waitFor();
+    await page.locator('.menu').getByRole('button', { name: 'Remove from favorites' }).click();
     await tile.waitFor({ state: 'detached', timeout: 5000 });
     await tabRow('Example Domain').waitFor({ timeout: 5000 });
   });
@@ -472,6 +447,14 @@ try {
     await row('Example').hover();
     await row('Example').locator('.row-close').click();
     await page.waitForTimeout(400);
+    // Promoting a Tree link to Favorites moves it without duplicating, and dragging it back into a folder restores it.
+    await row('Example').click({ button: 'right' });
+    await page.getByRole('button', { name: 'Add to favorites' }).click();
+    await page.locator('.pins .tile[title="Example"]').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('.node .row', { hasText: 'Example' }).count(), 0);
+    await page.locator('.pins .tile[title="Example"]').dragTo(row('Empty'));
+    await row('Example').waitFor({ timeout: 5000 });
+    assert.equal(await page.locator('.pins .tile[title="Example"]').count(), 0);
   });
 
   await step('delete folder with children needs confirmation', async () => {

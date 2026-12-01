@@ -300,9 +300,55 @@ export const nextPinId = (id: string) => {
   return list[list.findIndex((p) => p.id === id) + 1]?.id;
 };
 
+async function rebindTarget(fromId: string, toId: string) {
+  const next = await updateBoundTabs((map) => {
+    let changed = false;
+    for (const [tabId, targetId] of Object.entries(map)) {
+      if (targetId === fromId) {
+        map[tabId] = toId;
+        changed = true;
+      }
+    }
+    if (!changed) return false;
+  });
+  setBoundTabs(next);
+}
+
+/** Promotes a saved Tree link into Favorites (moves it so it doesn't duplicate across both lists). */
 export function pinNode(id: string, beforeId?: string) {
   const n = snapshot().find((x) => x.id === id);
-  if (n?.type === 'link' && n.url) addPin(n.url, n.title, beforeId, openTabForNode(id)?.id);
+  if (n?.type !== 'link' || !n.url) return;
+  const boundId = openTabForNode(id)?.id;
+  const list = pins();
+  const existing = list.find((p) => normalizeUrl(p.url) === normalizeUrl(n.url!));
+  if (existing) {
+    apply(removeNode(snapshot(), id));
+    if (boundId != null) void bindTab(boundId, existing.id);
+    return;
+  }
+  if (list.length >= MAX_PINS) return;
+  const pin: Pin = { id: newId(), url: n.url, title: n.title, spaceId: activeSpace().id };
+  if (n.icon) pin.icon = n.icon;
+  const at = beforeId ? list.findIndex((p) => p.id === beforeId) : -1;
+  savePins(at < 0 ? [...list, pin] : [...list.slice(0, at), pin, ...list.slice(at)]);
+  apply(removeNode(snapshot(), id));
+  if (boundId != null) void bindTab(boundId, pin.id);
+  else void rebindTarget(id, pin.id);
+}
+
+/** Moves a Favorite into the Tree (at a specific target or root of the active space), preserving any bound tab. */
+export function movePinToTree(pinId: string, targetId?: string, zone?: Zone) {
+  const pin = allPins().find((p) => p.id === pinId);
+  if (!pin) return;
+  const boundId = openTabForPin(pinId)?.id;
+  const id = newId();
+  const node: TreeNode = { id, parentId: null, type: 'link', title: pin.title, url: pin.url, spaceId: activeSpace().id };
+  if (pin.icon) node.icon = pin.icon;
+  if (targetId && zone) apply(stamp(moveNode([...snapshot(), node], id, targetId, zone), id));
+  else apply([...snapshot(), node]);
+  removePin(pinId);
+  if (boundId != null) void bindTab(boundId, id);
+  else void rebindTarget(pinId, id);
 }
 
 export function editPin(id: string, patch: { title?: string; url?: string; icon?: string | null }) {

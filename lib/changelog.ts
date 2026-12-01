@@ -1,6 +1,14 @@
 /** Newest first. Keep in step with "version" in package.json (it becomes the manifest version). */
 export const CHANGELOG: { version: string; changes: string[] }[] = [
   {
+    version: '0.2.2',
+    changes: [
+      'Unified extension Favorites and saved links without mixing Chrome native pinned tabs (no real browser tab needed).',
+      'Promoting a saved link to Favorites or dragging a Favorite into folders moves it cleanly without duplicating.',
+      'Open Favorite tiles now show a `-` button (and middle-click / Close tab) to close only the browser tab while keeping the favorite.',
+    ],
+  },
+  {
     version: '0.2.1',
     changes: [
       'Chrome-pinned tiles inside Favorites can now be dragged to reorder and accept dropped tabs/links.',

@@ -20,7 +20,7 @@ import {
   loaded,
   move,
   movePin,
-  movePinnedTab,
+  movePinToTree,
   moveNodeToSpace,
   movePinToSpace,
   moveTabToSpace,
@@ -42,7 +42,7 @@ export default function App() {
     onMount(() => {
       const stop = dropTargetForElements({
         element: el,
-        canDrop: ({ source }) => typeof source.data.tabUrl === 'string',
+        canDrop: ({ source }) => typeof source.data.tabUrl === 'string' || typeof source.data.pinId === 'string',
         getData: () => ({ pinnedRoot: true }),
         onDragEnter: ({ location }) => setPinnedOver(location.current.dropTargets[0]?.element === el),
         onDrag: ({ location }) => setPinnedOver(location.current.dropTargets[0]?.element === el),
@@ -76,14 +76,12 @@ export default function App() {
           return;
         }
 
-        // Pinned tiles: reorder a pin or Chrome-pinned tab, or pin a tab / link.
-        if (target && (typeof target.data.pinId === 'string' || typeof target.data.pinnedTabId === 'number' || target.data.pinsEnd === true)) {
+        // Pinned tiles: reorder a pin, or move a tab / link into Favorites.
+        if (target && (typeof target.data.pinId === 'string' || target.data.pinsEnd === true)) {
           const beforeId = target.data.side === 'before' && typeof target.data.pinId === 'string' ? target.data.pinId : undefined;
           const afterId = target.data.side === 'after' && typeof target.data.pinId === 'string' ? target.data.pinId : undefined;
           const insertBefore = beforeId ?? (afterId ? nextPinId(afterId) : undefined);
-          if (typeof source.data.pinnedTabId === 'number' && typeof target.data.pinnedTabId === 'number') {
-            void movePinnedTab(source.data.pinnedTabId, target.data.pinnedTabId, target.data.side === 'after' ? 'after' : 'before');
-          } else if (typeof source.data.pinId === 'string') {
+          if (typeof source.data.pinId === 'string') {
             if (afterId) movePin(source.data.pinId, afterId, 'after');
             else if (beforeId) movePin(source.data.pinId, beforeId, 'before');
             else moveToEnd(source.data.pinId);
@@ -99,12 +97,16 @@ export default function App() {
           }
           return;
         }
-        if (target?.data.pinnedRoot === true && typeof source.data.tabUrl === 'string') {
-          saveTabToSpaceRoot(
-            source.data.tabUrl,
-            String(source.data.tabTitle ?? ''),
-            typeof source.data.tabId === 'number' ? source.data.tabId : undefined,
-          );
+        if (target?.data.pinnedRoot === true) {
+          if (typeof source.data.tabUrl === 'string') {
+            saveTabToSpaceRoot(
+              source.data.tabUrl,
+              String(source.data.tabTitle ?? ''),
+              typeof source.data.tabId === 'number' ? source.data.tabId : undefined,
+            );
+          } else if (typeof source.data.pinId === 'string') {
+            movePinToTree(source.data.pinId);
+          }
           return;
         }
 
@@ -113,6 +115,7 @@ export default function App() {
         if (typeof targetId !== 'string' || !isZone(zone)) return;
 
         if (typeof source.data.id === 'string') move(source.data.id, targetId, zone);
+        else if (typeof source.data.pinId === 'string') movePinToTree(source.data.pinId, targetId, zone);
         else if (typeof source.data.tabUrl === 'string') {
           saveTabAt(
             source.data.tabUrl,
